@@ -53,7 +53,9 @@ import Disclaimer from "./pages/Disclaimer.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // Braces matter: newer Chrome returns a Promise from scrollTo(), and React
+  // would try to call any returned value as a cleanup function and crash.
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return null;
 }
 
