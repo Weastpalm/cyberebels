@@ -3,6 +3,164 @@
 
 export const POSTS = [
   {
+    slug: "privacy-checklist-2027",
+    title: "The 2027 Privacy Checklist: 12 Things to Do Before the New Year",
+    description:
+      "A year-end reset for your digital life: passkeys, credit freezes, data broker opt-outs, the new browser opt-out signal coming in 2027, and the small habits that stop most attacks before they start.",
+    date: "2026-12-06",
+    readMins: 8,
+    tags: ["privacy", "checklist", "2027"],
+    body: [
+      { type: "p", text: "The end of the year is the best time to do the boring security chores nobody gets around to. You have a little downtime, your accounts are fresh in your mind from holiday shopping, and a few real changes land in 2027 that are worth getting ahead of. Here is a checklist you can work through in an afternoon or two. You don't need to do all twelve at once. Even the first four put you ahead of most people." },
+
+      { type: "h2", text: "Accounts and logins" },
+      { type: "steps", items: [
+        { title: "Switch your important accounts to passkeys", text: "Email, bank, Apple or Google account, and your password manager first. Passkeys can't be phished the way passwords can, and most big services now offer them. Our passkeys post walks through the switch." },
+        { title: "Put everything else in a password manager", text: "Every account gets a long, unique, generated password. If you've reused a password anywhere, assume it's already in a breach list and change it." },
+        { title: "Turn on 2FA where passkeys aren't offered", text: "Use an authenticator app or a hardware key. SMS codes are better than nothing, but they're the weakest option because phone numbers can be hijacked." },
+        { title: "Run a breach check", text: "Use our **Breach** tool to see which of your email addresses have shown up in known leaks, then change the passwords on those accounts first." },
+      ]},
+
+      { type: "h2", text: "Money and identity" },
+      { type: "steps", items: [
+        { title: "Freeze your credit at all three bureaus", text: "A freeze at Equifax, Experian and TransUnion is free in the U.S. and stops anyone opening new credit in your name. You can lift it temporarily in minutes when you actually need a loan or card." },
+        { title: "Lock down your phone number", text: "Ask your carrier for a port-out PIN or number lock. That blocks SIM-swap attacks, where a criminal moves your number to their phone and catches your login codes." },
+        { title: "Agree on a family safe word", text: "AI voice clones are now good enough to fake a panicked call from someone you love. A word only your family knows is the cheapest defense there is. See our voice-clone scam post for the full playbook." },
+      ]},
+
+      { type: "h2", text: "Your data footprint" },
+      { type: "steps", items: [
+        { title: "Opt out of data brokers", text: "Start with the big people-search sites, which our **OSINT Self-Check** links straight to. If you live in California, use the state's free **DROP** tool (Delete Request and Opt-out Platform) at privacy.ca.gov: one request reaches every registered data broker, and since August 1, 2026 they're legally required to process it and re-check every 45 days." },
+        { title: "Turn on Global Privacy Control", text: "GPC is a browser setting that tells websites not to sell or share your data, and a growing number of U.S. states make businesses honor it. Brave, DuckDuckGo and Firefox support it today. A new California law (AB 566) requires browsers to offer a built-in opt-out signal starting in 2027, so expect it to show up in more browsers' settings." },
+        { title: "Audit app permissions", text: "On your phone, go through location, contacts, microphone and photos. Anything that doesn't obviously need access loses it. Delete apps you haven't opened since last New Year." },
+      ]},
+
+      { type: "h2", text: "Devices" },
+      { type: "steps", items: [
+        { title: "Update everything, then turn on auto-updates", text: "Phone, laptop, router, smart TV. Most real-world hacks use known bugs that already have a fix. Our **Intel Radar** shows which vulnerabilities attackers are exploiting right now." },
+        { title: "Back up, and test the backup", text: "One copy in the cloud, one on a drive you unplug. Then actually restore a file to make sure it works. A backup you've never tested is a hope, not a backup." },
+      ]},
+
+      { type: "callout", tone: "info", text: "More U.S. state privacy laws switch on in 2027, but they mostly change what companies must do, not what you have to do. The practical upshot: opt-out requests and browser signals like GPC carry more legal weight in more places. Use them." },
+
+      { type: "h2", text: "Useful links" },
+      { type: "links", items: [
+        { label: "California DROP", url: "https://privacy.ca.gov/drop/", note: "Free data broker deletion for California residents" },
+        { label: "Global Privacy Control", url: "https://globalprivacycontrol.org/", note: "What GPC is and which browsers support it" },
+        { label: "Credit freeze info (FTC)", url: "https://consumer.ftc.gov/articles/what-know-about-credit-freezes-fraud-alerts", note: "How to freeze with each bureau" },
+        { label: "IdentityTheft.gov", url: "https://www.identitytheft.gov/", note: "If something already went wrong" },
+      ]},
+
+      { type: "p", text: "Pick one section a weekend through January and you'll start 2027 harder to phish, harder to impersonate and a lot less visible to the people who buy and sell your data." },
+    ],
+  },
+
+  {
+    slug: "ai-voice-clone-scams",
+    title: "That Panicked Call From Your Kid Might Be an AI Voice Clone",
+    description:
+      "Scammers need only a few seconds of someone's voice to fake an emergency call. The FBI counted nearly $900 million in AI-related scam losses last year. Here's how the scam works and the simple habits that beat it.",
+    date: "2026-12-04",
+    readMins: 6,
+    tags: ["scams", "ai", "deepfakes"],
+    body: [
+      { type: "p", text: "The phone rings. It's your daughter, crying. She's been in an accident, or arrested, or someone has her, and she needs money right now. The voice is hers: the same pitch, the same way she says \"Mom.\" Except it isn't her. It's a few seconds of audio from her social media, run through a cheap AI voice cloning tool." },
+      { type: "p", text: "This isn't a hypothetical. The FBI's 2025 Internet Crime Report logged more than **22,000 AI-related complaints** and about **$893 million** in reported losses, and the Bureau has issued repeated warnings about cloned voices of family members and even senior government officials. Reported losses are always a fraction of the real number." },
+
+      { type: "h2", text: "How the scam works" },
+      { type: "ol", items: [
+        "**Harvest the voice.** A short clip from a TikTok, Instagram story, YouTube video or voicemail greeting is enough. The FBI says a few seconds of audio can produce a convincing imitation.",
+        "**Build the story.** Public posts tell the scammer who your family is, where they are, and what would sound believable: a trip abroad, a new car, a night out.",
+        "**Create panic.** The call is short and emotional. A second \"lawyer\" or \"kidnapper\" usually takes over to talk money, so the cloned voice doesn't have to hold up for long.",
+        "**Demand untraceable money, fast.** Wire transfers, crypto, gift cards, payment apps, or a courier who comes to your door for cash.",
+      ]},
+
+      { type: "callout", tone: "warn", text: "Urgency is the whole trick. Every version of this scam is designed to stop you thinking for sixty seconds. If a call makes you feel you can't hang up, that is exactly the moment to hang up." },
+
+      { type: "h2", text: "The red flags" },
+      { type: "ul", items: [
+        "You're told to act immediately and not to tell anyone, especially other family members.",
+        "The caller won't let you speak to the person for more than a few seconds.",
+        "Odd pauses, flat emotion, or a voice that sounds right but phrases things in ways they never would.",
+        "Payment by wire, crypto, gift cards or a cash courier. No real police, hospital or lawyer works this way.",
+        "The call comes from an unknown number, or a spoofed one that looks familiar.",
+      ]},
+
+      { type: "h2", text: "How to protect your family" },
+      { type: "steps", items: [
+        { title: "Set a family safe word", text: "Pick a word or phrase that's never been posted anywhere. Anyone calling in an emergency has to say it. Clones can copy a voice, but they can't copy a secret. Tell grandparents too, since they're targeted most." },
+        { title: "Hang up and call back", text: "Call the person directly on the number you already have, or call someone who's with them. A real emergency survives a two-minute check." },
+        { title: "Ask a question only they'd know", text: "Not something on Facebook. The name of a childhood stuffed animal works better than a birthday or a pet's name." },
+        { title: "Shrink your voice footprint", text: "Make video-heavy social accounts private, and consider a generic voicemail greeting instead of one recorded in your own voice." },
+        { title: "Be wary of the same trick at work", text: "Voice clones of bosses and executives are used to push urgent wire transfers. Any payment request by phone gets confirmed through a second, known channel." },
+      ]},
+
+      { type: "callout", tone: "good", text: "If you already sent money, call your bank immediately and file at ic3.gov. Fast reports give the FBI's Recovery Asset Team the best chance to freeze a transfer before it moves on." },
+
+      { type: "h2", text: "Report it" },
+      { type: "links", items: [
+        { label: "FBI IC3 — file a complaint", url: "https://www.ic3.gov/", note: "Report the call, even if you didn't pay" },
+        { label: "FTC ReportFraud", url: "https://reportfraud.ftc.gov/", note: "Consumer fraud reports that feed enforcement" },
+      ]},
+
+      { type: "p", text: "Voice cloning will only get better and cheaper. The defense doesn't need to: a shared secret and the habit of calling back beat the most convincing fake there is. Have the safe-word conversation at the next family dinner. For more on reporting, see our guide to where to report cybercrime." },
+    ],
+  },
+
+  {
+    slug: "passkeys-explained",
+    title: "Passkeys Are Finally Taking Over. Here's How to Switch.",
+    description:
+      "Passkeys now handle a big share of sign-ins at major services, and they can't be phished like passwords. What they are, why they're safer, the catches nobody mentions, and how to switch your important accounts.",
+    date: "2026-12-02",
+    readMins: 7,
+    tags: ["passkeys", "passwords", "accounts"],
+    body: [
+      { type: "p", text: "For years passkeys were the thing tech companies promised would kill the password — eventually. In 2026 that started to actually happen. The FIDO Alliance, the industry group behind the standard, says billions of passkeys now exist, and its latest Passkey Index found that at participating services an average of **36% of sign-ins** now use a passkey, up from 26% a year earlier. If a site has asked you to \"create a passkey\" recently, this is why." },
+
+      { type: "h2", text: "What a passkey actually is" },
+      { type: "p", text: "A passkey is a pair of cryptographic keys. The **public key** goes to the website. The **private key** stays on your device or in your password manager and never leaves it. When you sign in, the site sends a challenge, your device signs it after you unlock with your face, fingerprint or PIN, and the site checks the signature. No secret is ever typed, sent or stored on the server." },
+
+      { type: "h2", text: "Why they're safer than passwords" },
+      { type: "ul", items: [
+        "**They can't be phished.** A passkey is tied to the real website's domain. A fake login page at a look-alike address simply can't use it, no matter how convincing it looks.",
+        "**Nothing to leak.** Servers only store your public key. A breach of the site gives attackers nothing they can log in with.",
+        "**No reuse.** Every passkey is unique to one site, so one breach can't unlock your other accounts.",
+        "**Faster and more reliable.** The FIDO index found passkey sign-ins succeeded 93% of the time versus 78% for passwords plus traditional 2FA, and took far less time.",
+      ]},
+
+      { type: "callout", tone: "info", text: "Passkeys solve phishing, which is how most accounts actually get taken over. That's why security teams care more about them than about any password rule ever written." },
+
+      { type: "h2", text: "The catches nobody mentions" },
+      { type: "ul", items: [
+        "**Your old password often still works.** Adding a passkey usually doesn't remove the password. If the site lets you, turn off password sign-in once the passkey is set up. Otherwise keep that password long, unique and in a manager.",
+        "**Recovery is the weak point.** If you lose every device holding your passkeys, you fall back to the site's account recovery, which might be an email link or SMS code. Secure your email account first; it's the master key to everything else.",
+        "**Ecosystem lock-in.** Passkeys saved to iCloud Keychain sync across Apple devices, and Google Password Manager across Android and Chrome. Moving between ecosystems has been clunky, though password managers are starting to support standard ways to export and import them.",
+        "**Shared and work devices.** Don't save a passkey on a computer that isn't yours. Use your phone to sign in by scanning the QR code instead.",
+      ]},
+
+      { type: "h2", text: "How to switch, in order" },
+      { type: "steps", items: [
+        { title: "Choose where your passkeys live", text: "Your phone's built-in manager (Apple or Google) is fine for most people. A cross-platform password manager like Bitwarden, 1Password or Proton Pass is better if you mix Apple, Windows and Android." },
+        { title: "Start with your email account", text: "Whoever controls your email can reset almost everything else. Add a passkey there first, then review its recovery options." },
+        { title: "Then your Apple or Google account and your bank", text: "These are the accounts attackers want most. Look under Security or Sign-in settings for \"Passkeys.\"" },
+        { title: "Add a second passkey or a hardware key", text: "Register a backup, such as a second device or a FIDO2 security key, so losing one phone doesn't lock you out." },
+        { title: "Work outward as sites prompt you", text: "You don't need to hunt down every account. Say yes when a site offers a passkey, and keep everything else in your password manager." },
+      ]},
+
+      { type: "callout", tone: "good", text: "Not sure if a site supports passkeys? Look for \"Sign in with a passkey\" on the login page, or check the security settings once you're signed in. Most password managers also flag accounts where a passkey is available." },
+
+      { type: "h2", text: "Learn more" },
+      { type: "links", items: [
+        { label: "FIDO Alliance — passkeys", url: "https://fidoalliance.org/passkeys/", note: "The standard, explained by the people who wrote it" },
+        { label: "passkeys.directory", url: "https://passkeys.directory/", note: "Community list of sites that support passkeys" },
+      ]},
+
+      { type: "p", text: "Passwords won't disappear overnight, but the ones protecting your most important accounts can. Ten minutes this week on your email and bank does more for your security than any password rule you've ever been forced to follow." },
+    ],
+  },
+
+  {
     slug: "where-to-report-cybercrime",
     title: "Been Hacked or Scammed? Here's Exactly Where to Report Cybercrime",
     description:
