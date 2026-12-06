@@ -105,18 +105,16 @@ Notes:
 
 ## SEO overhaul (what's wired in)
 
-Everything below is already implemented — the one thing **you** must do is set your real domain in **`src/lib/site.js`** (`SITE_URL`) and in **`public/robots.txt`** + **`public/sitemap.xml`** before deploy.
+Everything below is already implemented — the one thing **you** must do is set your real domain in **`src/lib/site.js`** (`SITE_URL`) and in **`public/robots.txt`** (plus `SITE_URL` in `scripts/prerender.mjs`) before deploy.
 
 - **Per-route `<title>` + meta description** — every page sets its own via a reusable `<Seo>` component (`src/components/Seo.jsx`, powered by `react-helmet-async`). No more one-title-fits-all.
 - **Canonical URLs** — each route emits a `<link rel="canonical">` so Google doesn't split ranking across query-string/trailing-slash variants.
 - **Open Graph + Twitter Card tags** — proper title/description/image/URL on every page, so links unfurl correctly on social and in chats. Drop a **1200×630 `og-cover.png`** into `public/` (referenced as `SITE_OG_IMAGE` in `site.js`).
 - **Structured data (JSON-LD)** — `WebSite` on the homepage, `FAQPage` on Anti-Detect, `HowTo` on OSINT, `Organization` on About, plus `Article`-style schema on content pages. This is what earns rich results in search.
-- **`sitemap.xml`** (`public/sitemap.xml`) — lists all 33 indexable routes (tools, guides, blog posts, recommendations, info) with priorities; **`robots.txt`** allows crawling and points at the sitemap.
+- **`sitemap.xml`** — generated at build time from **`src/routes.js`** plus every post in `src/data/posts.js` and guide in `src/data/guides.js`. `<lastmod>` comes from each post's `date` or from the last git commit of the page's source file. **`robots.txt`** points at `sitemap_index.xml`, which lists `sitemap.xml`.
+- **Pre-rendered HTML** — `npm run build` renders every route to static HTML (`dist/<path>.html`) with its title, meta tags and full page content, so crawlers and link previews see the real page without running JavaScript. URLs with no page of their own (e.g. `/osint/8.8.8.8`) fall back to `dist/spa.html`. **Adding a page:** add its `<Route>` in `App.jsx` *and* a line in `src/routes.js`; the build fails if you forget the second one. New posts and guides need nothing extra.
 - **404 handling** — an unknown URL renders a real `NotFound` page that is marked **`noindex`**, so junk URLs don't get indexed.
 - **Semantic headings** — one `<h1>` per page via `PageHeader`/`<Seo>`, descriptive `<h2>`/`<h3>` structure throughout.
-
-### Next-level upgrade (optional, when you want max ranking)
-This is a client-rendered SPA, so crawlers must run JavaScript to see content. Google does this fine, but for the strongest SEO you can **pre-render to static HTML** at build time with **`vite-react-ssg`** or **`react-snap`** — every route then ships fully-rendered HTML. It's a meaningful add and worth doing once the content is final; ask and I'll wire it in.
 
 ---
 
