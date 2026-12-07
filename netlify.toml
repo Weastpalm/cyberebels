@@ -18,5 +18,5 @@
 # (Function and asset paths are matched before this catch-all.)
 [[redirects]]
   from = "/*"
-  to = "/index.html"
+  to = "/spa.html"
   status = 200
