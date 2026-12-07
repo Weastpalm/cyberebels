@@ -2,7 +2,9 @@ import { useParams, Link } from "react-router-dom";
 import Seo from "../components/Seo.jsx";
 import Article from "../components/Article.jsx";
 import { getPost, POSTS } from "../data/posts.js";
-import { SITE_URL, SITE_NAME } from "../lib/site.js";
+import ShareBar from "../components/ShareBar.jsx";
+import { related } from "../lib/related.js";
+import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from "../lib/site.js";
 
 function fmtDate(d) {
   try {
@@ -27,7 +29,8 @@ export default function BlogPost() {
     );
   }
 
-  const others = POSTS.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const others = related(post, POSTS, 3);
+  const url = `${SITE_URL}/blog/${post.slug}`;
 
   const articleLd = {
     "@context": "https://schema.org",
@@ -35,7 +38,10 @@ export default function BlogPost() {
     headline: post.title,
     description: post.description,
     datePublished: post.date,
-    url: `${SITE_URL}/blog/${post.slug}`,
+    dateModified: post.updated || post.date,
+    url,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    image: SITE_OG_IMAGE,
     author: { "@type": "Organization", name: SITE_NAME },
     publisher: { "@type": "Organization", name: SITE_NAME },
     keywords: post.tags.join(", "),
@@ -69,15 +75,25 @@ export default function BlogPost() {
           {post.title}
         </h1>
         <p className="mt-4 text-lg text-muted">{post.description}</p>
+        <ShareBar url={url} title={post.title} className="mt-5" />
 
         <div className="mt-8 border-t border-line/60 pt-6">
           <Article body={post.body} />
         </div>
 
+        <div className="mt-10 panel p-5">
+          <p className="font-mono text-sm font-bold">Found this useful?</p>
+          <p className="mt-1 text-sm text-muted">
+            Send it to someone who'd benefit, or follow new posts with our{" "}
+            <a href="/rss.xml" className="link-accent">RSS feed</a>.
+          </p>
+          <ShareBar url={url} title={post.title} className="mt-3" />
+        </div>
+
         {others.length > 0 && (
           <div className="mt-12 border-t border-line/60 pt-8">
             <h2 className="font-mono text-sm uppercase tracking-wider text-faint">Read next</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {others.map((p) => (
                 <Link
                   key={p.slug}

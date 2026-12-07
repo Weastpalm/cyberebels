@@ -2,6 +2,8 @@ import { useParams, Link } from "react-router-dom";
 import Seo from "../components/Seo.jsx";
 import Article from "../components/Article.jsx";
 import { getGuide, GUIDES } from "../data/guides.js";
+import ShareBar from "../components/ShareBar.jsx";
+import { related } from "../lib/related.js";
 import { SITE_URL, SITE_NAME } from "../lib/site.js";
 
 export default function GuideDetail() {
@@ -19,14 +21,16 @@ export default function GuideDetail() {
     );
   }
 
-  const others = GUIDES.filter((g) => g.slug !== guide.slug).slice(0, 2);
+  const others = related(guide, GUIDES, 2);
+  const url = `${SITE_URL}/guides/${guide.slug}`;
 
   const articleLd = {
     "@context": "https://schema.org",
     "@type": "TechArticle",
     headline: guide.title,
     description: guide.description,
-    url: `${SITE_URL}/guides/${guide.slug}`,
+    url,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
     author: { "@type": "Organization", name: SITE_NAME },
     publisher: { "@type": "Organization", name: SITE_NAME },
     keywords: guide.tags.join(", "),
@@ -58,10 +62,13 @@ export default function GuideDetail() {
           {guide.title}
         </h1>
         <p className="mt-4 text-lg text-muted">{guide.description}</p>
+        <ShareBar url={url} title={guide.title} className="mt-5" />
 
         <div className="mt-8 border-t border-line/60 pt-6">
           <Article body={guide.body} />
         </div>
+
+        <ShareBar url={url} title={guide.title} className="mt-10 border-t border-line/60 pt-6" />
 
         {others.length > 0 && (
           <div className="mt-12 border-t border-line/60 pt-8">

@@ -5,7 +5,8 @@
 //      Netlify serves at the clean URL without a trailing slash),
 //   2. keeps the original un-rendered shell as dist/spa.html, the
 //      fallback for URLs that have no page of their own,
-//   3. writes dist/sitemap.xml and dist/sitemap_index.xml.
+//   3. writes dist/sitemap.xml and dist/sitemap_index.xml,
+//   4. writes dist/rss.xml (the blog feed).
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -16,7 +17,7 @@ const dist = path.join(root, "dist");
 const ssrDir = path.join(root, "dist-ssr");
 const SITE_URL = "https://cyberebels.com";
 
-const { render, allRoutes } = await import(
+const { render, allRoutes, POSTS } = await import(
   pathToFileURL(path.join(ssrDir, "entry-server.js")).href
 );
 const routes = allRoutes();
@@ -119,5 +120,35 @@ fs.writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap><loc>${SITE_URL}/sitemap.xml</loc><lastmod>${today}</lastmod></sitemap>\n</sitemapindex>\n`
 );
 console.log(`[prerender] sitemap.xml: ${urls.length} URLs`);
+
+// ---- 4. RSS feed for the blog
+const esc = (v) =>
+  String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const rfc822 = (d) => new Date(d + "T12:00:00Z").toUTCString();
+const feedPosts = [...POSTS].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+const items = feedPosts.map((p) => {
+  const link = `${SITE_URL}/blog/${p.slug}`;
+  return (
+    `    <item>\n` +
+    `      <title>${esc(p.title)}</title>\n` +
+    `      <link>${link}</link>\n` +
+    `      <guid isPermaLink="true">${link}</guid>\n` +
+    `      <pubDate>${rfc822(p.date)}</pubDate>\n` +
+    `      <description>${esc(p.description)}</description>\n` +
+    (p.tags || []).map((t) => `      <category>${esc(t)}</category>\n`).join("") +
+    `    </item>`
+  );
+});
+fs.writeFileSync(
+  path.join(dist, "rss.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n` +
+    `    <title>Cyber Rebels Blog</title>\n    <link>${SITE_URL}/blog</link>\n` +
+    `    <description>Plain-English explainers on online privacy, scams, VPNs and digital self-defense.</description>\n` +
+    `    <language>en-us</language>\n` +
+    `    <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />\n` +
+    (feedPosts[0] ? `    <lastBuildDate>${rfc822(feedPosts[0].date)}</lastBuildDate>\n` : "") +
+    `${items.join("\n")}\n  </channel>\n</rss>\n`
+);
+console.log(`[prerender] rss.xml: ${items.length} posts`);
 
 fs.rmSync(ssrDir, { recursive: true, force: true });

@@ -8,7 +8,9 @@ import { ThemeProvider } from "./lib/theme.jsx";
 import App from "./App.jsx";
 import { allRoutes } from "./routes.js";
 
-export { allRoutes };
+import { POSTS } from "./data/posts.js";
+
+export { allRoutes, POSTS };
 
 export function render(url) {
   const helmetContext = {};
