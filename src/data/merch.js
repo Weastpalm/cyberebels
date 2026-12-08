@@ -30,6 +30,27 @@ export const MERCH = [
     blurb: "Black pullover hoodie with the CybeRebels hex icon on the chest.",
   },
   {
+    name: "CybeRebels Dad Hat",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-hat",
+    type: "Hat",
+    image: "/merch/cyberebels-hat.jpg",
+    blurb: "Black dad hat with the embroidered CybeRebels hex icon.",
+  },
+  {
+    name: "CybeRebels Mug",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-mug",
+    type: "Mug",
+    image: "/merch/cyberebels-mug.jpg",
+    blurb: "White mug with the CybeRebels logo.",
+  },
+  {
+    name: "CybeRebels Hex Sticker",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-sticker",
+    type: "Sticker",
+    image: "/merch/cyberebels-sticker.jpg",
+    blurb: "Hex logo sticker for your laptop.",
+  },
+  {
     name: "CybeRebels Supersoft Tee",
     url: "https://cyberebels-shop.fourthwall.com/products/bella-canvas-unisex-supersoft-t-shirt",
     type: "T-shirt",
