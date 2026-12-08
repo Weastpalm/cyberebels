@@ -32,6 +32,8 @@ const ICONS = {
   atom: <svg {...ti}><circle cx="12" cy="12" r="1.6" /><ellipse cx="12" cy="12" rx="9" ry="4" /><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(120 12 12)" /></svg>,
   swap: <svg {...ti}><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>,
   ban: <svg {...ti}><circle cx="12" cy="12" r="9" /><path d="m5 5 14 14" /></svg>,
+  camera: <svg {...ti}><path d="M4 8h3l2-3h6l2 3h3v11H4Z" /><circle cx="12" cy="13" r="3.5" /></svg>,
+  check: <svg {...ti}><path d="M12 3 5 6v5c0 4 3 7 7 8 4-1 7-4 7-8V6Z" /><path d="m9 12 2 2 4-4" /></svg>,
   beaker: <svg {...ti}><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /><path d="M7.5 14h9" /></svg>,
 };
 
@@ -51,11 +53,13 @@ const CATS = [
   { heading: "Your privacy & exposure", hub: "/privacy", hubLabel: "Privacy Center",
     icon: (<svg {...sv}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>),
     tools: [
+      ["/security-checkup", "5-Minute Security Checkup", "Twelve quick questions, a score out of 100 and your fixes in priority order.", "check"],
       ["/what-is-my-ip", "What Is My IP?", "Your public IP address, approximate location and a live map of where it points.", "pin"],
       ["/am-i-tracked", "Am I Being Tracked?", "What every site sees the second you connect — IP, location, leaks, privacy score.", "eye"],
       ["/fingerprint", "Browser Fingerprint", "The signals that follow you across the web with no cookies.", "finger"],
       ["/anti-detect", "Anti-Detect Lab", "Build and visualize fingerprint profiles, then learn to stop trackers.", "mask"],
       ["/osint/exposure", "What You're Leaking", "Your live IP, location and fingerprint in one readout.", "drop"],
+      ["/photo-metadata", "Photo Metadata Remover", "See the GPS location and device info hidden in a photo, then download a clean copy.", "camera"],
       ["/osint/breach", "Breach & Password Check", "Check leaked passwords and emails privately.", "key"],
       ["/osint/brokers", "Data Broker Removal", "Find people-search sites selling you — and the opt-out links.", "trash"],
     ] },

@@ -6,7 +6,7 @@ import Logo from "./Logo.jsx";
 const TOOLS_GROUPS = [
   { heading: "Browse", links: [["/tools", "All tools"]] },
   { heading: "By category", links: [["/osint", "Threat investigation"], ["/privacy", "Privacy & exposure"], ["/pentest", "Pen testing"], ["/learn", "Interactive labs"]] },
-  { heading: "Popular", links: [["/osint/recon", "Threat Lookup"], ["/what-is-my-ip", "What\u2019s My IP"], ["/am-i-tracked", "Am I Tracked?"], ["/quantum-vpn-tracker", "Quantum-Safe VPNs"]] },
+  { heading: "Popular", links: [["/osint/recon", "Threat Lookup"], ["/what-is-my-ip", "What\u2019s My IP"], ["/am-i-tracked", "Am I Tracked?"], ["/security-checkup", "Security Checkup"], ["/photo-metadata", "Photo Metadata"], ["/quantum-vpn-tracker", "Quantum-Safe VPNs"]] },
 ];
 const VPN_GROUPS = [
   { heading: "VPN & quantum", links: [["/best-vpns", "Best VPNs"], ["/quantum-vpn-tracker", "Quantum-Safe Tracker"], ["/privacy-tools", "Privacy Tools"], ["/de-google", "De-Google"]] },
@@ -49,7 +49,7 @@ export default function Navbar() {
 
   const isTool = pathname === "/tools" || pathname.startsWith("/tools/")
     || pathname.startsWith("/osint") || pathname.startsWith("/pentest") || pathname.startsWith("/learn")
-    || ["/am-i-tracked", "/fingerprint", "/anti-detect", "/privacy"].includes(pathname);
+    || ["/am-i-tracked", "/fingerprint", "/anti-detect", "/privacy", "/security-checkup", "/photo-metadata"].includes(pathname);
   const vpnActive = ["/best-vpns", "/quantum-vpn-tracker", "/privacy-tools", "/de-google"].includes(pathname);
   const toolsActive = isTool && !vpnActive;
   const guidesActive = pathname.startsWith("/guides") || pathname === "/self-defense";

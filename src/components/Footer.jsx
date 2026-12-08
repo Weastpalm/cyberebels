@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
 
 const COLUMNS = [
-  { heading: "Tools", links: [["/tools", "All tools"], ["/osint/recon", "Threat Lookup"], ["/am-i-tracked", "Am I Tracked?"], ["/fingerprint", "Fingerprint"]] },
+  { heading: "Tools", links: [["/tools", "All tools"], ["/osint/recon", "Threat Lookup"], ["/security-checkup", "Security Checkup"], ["/am-i-tracked", "Am I Tracked?"], ["/photo-metadata", "Photo Metadata"]] },
   { heading: "Guides & Blog", links: [["/guides", "All guides"], ["/self-defense", "Self-Defense checklist"], ["/blog", "Blog"]] },
   { heading: "VPNs", links: [["/best-vpns", "Best VPNs"], ["/quantum-vpn-tracker", "Quantum-Safe Tracker"], ["/privacy-tools", "Privacy Tools"], ["/de-google", "De-Google"]] },
   { heading: "Site", links: [["/about", "About"], ["/merch", "Merch"], ["/contact", "Contact"], ["/privacy-policy", "Privacy Policy"], ["/disclaimer", "Disclosure"]] },
