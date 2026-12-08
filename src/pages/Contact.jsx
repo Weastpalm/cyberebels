@@ -3,7 +3,7 @@ import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 
 // CHANGE THIS to the inbox you want messages to land in:
-const CONTACT_EMAIL = "hello@cyberebels.com";
+const CONTACT_EMAIL = "info@cyberebels.com";
 
 export default function Contact() {
   const [name, setName] = useState("");
