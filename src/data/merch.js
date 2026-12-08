@@ -18,16 +18,18 @@ export const MERCH = [
   {
     name: "CybeRebels Tee",
     url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-tee",
+    price: "From $18.45",
     type: "T-shirt",
-    image: "/merch/cyberebels-tee.webp",
+    image: "/merch/cyberebels-tee.jpg",
     blurb: "The official CybeRebels tee.",
   },
   {
     name: "CybeRebels Supersoft Tee",
     url: "https://cyberebels-shop.fourthwall.com/products/bella-canvas-unisex-supersoft-t-shirt",
+    price: "From $22",
     type: "T-shirt",
-    image: "/merch/supersoft-tee.webp",
-    blurb: "Bella+Canvas unisex supersoft tee.",
+    image: "/merch/supersoft-tee.jpg",
+    blurb: "Bella+Canvas unisex supersoft tee in black, white, ash or heather.",
   },
   // { name: "Rebel Tee", url: "https://cyberebels-shop.fourthwall.com/products/...", price: "$24", type: "T-shirt", image: "/merch/rebel-tee.jpg", blurb: "Black tee, green logo." },
 ];

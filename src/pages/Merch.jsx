@@ -13,7 +13,7 @@ function MerchCard({ item }) {
       referrerPolicy="no-referrer"
       className="panel group flex flex-col overflow-hidden transition-colors hover:border-brand"
     >
-      <div className="flex aspect-square items-center justify-center bg-elevated/40">
+      <div className="flex aspect-[3/4] items-center justify-center bg-elevated/40">
         {item.image ? (
           <img src={item.image} alt={item.name} loading="lazy" className="h-full w-full object-cover" />
         ) : (
