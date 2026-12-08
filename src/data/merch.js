@@ -50,13 +50,6 @@ export const MERCH = [
     image: "/merch/cyberebels-sticker.jpg",
     blurb: "Hex logo sticker for your laptop.",
   },
-  {
-    name: "CybeRebels Supersoft Tee",
-    url: "https://cyberebels-shop.fourthwall.com/products/bella-canvas-unisex-supersoft-t-shirt",
-    type: "T-shirt",
-    image: "/merch/supersoft-tee.jpg",
-    blurb: "Bella+Canvas unisex supersoft tee in black, white, ash or heather.",
-  },
   // { name: "Rebel Tee", url: "https://cyberebels-shop.fourthwall.com/products/...", price: "$24", type: "T-shirt", image: "/merch/rebel-tee.jpg", blurb: "Black tee, green logo." },
 ];
 
