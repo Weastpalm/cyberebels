@@ -52,7 +52,7 @@ export default function SelfDefense() {
         eyebrow="// checklist · bookmark this"
         title="10 Things to Do"
         accent="Right Now"
-        intro="No theory. A checklist you can knock out today. Tap each one as you go — your progress saves on this device."
+        intro={<>No theory. A checklist you can knock out today. Tap each one as you go — your progress saves on this device. Not sure where you stand? Take the <Link to="/security-checkup" className="link-accent">5-minute security checkup</Link> first.</>}
       />
 
       <div className="mx-auto max-w-3xl px-4">

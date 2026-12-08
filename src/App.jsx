@@ -51,6 +51,8 @@ import Contact from "./pages/Contact.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
 import Disclaimer from "./pages/Disclaimer.jsx";
 import Merch from "./pages/Merch.jsx";
+import SecurityCheckup from "./pages/SecurityCheckup.jsx";
+import PhotoMetadata from "./pages/PhotoMetadata.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -133,6 +135,8 @@ export default function App() {
             <Route path="/privacy-tools" element={<PrivacyTools />} />
             <Route path="/de-google" element={<DeGoogle />} />
             <Route path="/self-defense" element={<SelfDefense />} />
+            <Route path="/security-checkup" element={<SecurityCheckup />} />
+            <Route path="/photo-metadata" element={<PhotoMetadata />} />
             {/* Info / legal */}
             <Route path="/merch" element={<Merch />} />
             <Route path="/about" element={<About />} />

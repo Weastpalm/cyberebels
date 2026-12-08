@@ -60,6 +60,8 @@ export const STATIC_ROUTES = [
   { path: "/best-vpns", src: "src/data/vpns.js", priority: 0.8, changefreq: "monthly" },
   { path: "/privacy-tools", src: P + "PrivacyTools.jsx", priority: 0.7, changefreq: "monthly" },
   { path: "/de-google", src: P + "DeGoogle.jsx", priority: 0.6, changefreq: "monthly" },
+  { path: "/security-checkup", src: P + "SecurityCheckup.jsx", priority: 0.8, changefreq: "monthly" },
+  { path: "/photo-metadata", src: P + "PhotoMetadata.jsx", priority: 0.8, changefreq: "monthly" },
   { path: "/self-defense", src: P + "SelfDefense.jsx", priority: 0.6, changefreq: "monthly" },
   { path: "/merch", src: P + "Merch.jsx", priority: 0.5, changefreq: "monthly" },
   { path: "/about", src: P + "About.jsx", priority: 0.4, changefreq: "yearly" },
