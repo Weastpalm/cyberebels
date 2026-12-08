@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
+import { SHOP_URL } from "../data/merch.js";
+import { SITE_X_URL } from "../lib/site.js";
 
 const COLUMNS = [
   { heading: "Tools", links: [["/tools", "All tools"], ["/osint/recon", "Threat Lookup"], ["/security-checkup", "Security Checkup"], ["/am-i-tracked", "Am I Tracked?"], ["/photo-metadata", "Photo Metadata"]] },
-  { heading: "Guides & Blog", links: [["/guides", "All guides"], ["/self-defense", "Self-Defense checklist"], ["/blog", "Blog"]] },
+  { heading: "Guides & Blog", links: [["/guides", "All guides"], ["/self-defense", "Self-Defense checklist"], ["/scam-alerts", "Scam Alert"], ["/glossary", "Glossary"], ["/blog", "Blog"]] },
   { heading: "VPNs", links: [["/best-vpns", "Best VPNs"], ["/quantum-vpn-tracker", "Quantum-Safe Tracker"], ["/privacy-tools", "Privacy Tools"], ["/de-google", "De-Google"]] },
   { heading: "Site", links: [["/about", "About"], ["/merch", "Merch"], ["/contact", "Contact"], ["/privacy-policy", "Privacy Policy"], ["/disclaimer", "Disclosure"]] },
 ];
@@ -31,6 +33,10 @@ export default function Footer() {
               A free OSINT &amp; privacy toolkit. Investigate suspicious links and IPs, see what
               the web knows about you, and lock it down — plain-English, no fear-mongering.
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={SITE_X_URL} target="_blank" rel="noopener" className="btn-ghost px-3 py-1.5 text-xs">Follow @cyberebels on X ↗</a>
+              <a href={SHOP_URL} target="_blank" rel="noopener" className="btn-ghost px-3 py-1.5 text-xs">Shop merch ↗</a>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">

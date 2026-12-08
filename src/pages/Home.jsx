@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Seo from "../components/Seo.jsx";
 import AdSlot from "../components/AdSlot.jsx";
+import MerchBanner from "../components/MerchBanner.jsx";
 import GeoConsole from "../components/GeoConsole.jsx";
 import Logo from "../components/Logo.jsx";
 import BrandLogo from "../components/BrandLogo.jsx";
@@ -384,6 +385,8 @@ export default function Home() {
       </section>
 
       <div className="mx-auto max-w-[1440px] px-4"><AdSlot slot="home-mid" /></div>
+
+      <div className="mx-auto mt-8 max-w-[1440px] px-4"><MerchBanner /></div>
 
       {/* ============================== WHY ============================== */}
       <section className="mx-auto max-w-[1440px] px-4 py-12">

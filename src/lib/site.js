@@ -16,3 +16,4 @@ export function absUrl(path = "/") {
   if (!path.startsWith("/")) path = "/" + path;
   return SITE_URL + (path === "/" ? "" : path);
 }
+export const SITE_X_URL = "https://x.com/cyberebels";
