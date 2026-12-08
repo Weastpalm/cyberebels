@@ -16,6 +16,12 @@ export const SHOP_URL = "https://cyberebels-shop.fourthwall.com/";
 
 export const MERCH = [
   {
+    name: "CybeRebels Tee",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-tee",
+    type: "T-shirt",
+    blurb: "The official CybeRebels tee.",
+  },
+  {
     name: "CybeRebels Supersoft Tee",
     url: "https://cyberebels-shop.fourthwall.com/products/bella-canvas-unisex-supersoft-t-shirt",
     type: "T-shirt",
