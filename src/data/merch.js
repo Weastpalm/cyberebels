@@ -24,6 +24,14 @@ export const MERCH = [
     blurb: "The official CybeRebels tee.",
   },
   {
+    name: "CybeRebels Hoodie",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-hoodie",
+    price: "From $36.24",
+    type: "Hoodie",
+    image: "/merch/cyberebels-hoodie.jpg",
+    blurb: "Black pullover hoodie with the CybeRebels hex icon on the chest.",
+  },
+  {
     name: "CybeRebels Supersoft Tee",
     url: "https://cyberebels-shop.fourthwall.com/products/bella-canvas-unisex-supersoft-t-shirt",
     price: "From $22",
