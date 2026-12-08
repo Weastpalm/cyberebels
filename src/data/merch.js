@@ -17,8 +17,7 @@ export const SHOP_URL = "https://cyberebels-shop.fourthwall.com/";
 export const MERCH = [
   {
     name: "CybeRebels Tee",
-    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-tee",
-    price: "From $18.45",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-tee-2",
     type: "T-shirt",
     image: "/merch/cyberebels-tee.jpg",
     blurb: "The official CybeRebels tee.",
@@ -26,7 +25,6 @@ export const MERCH = [
   {
     name: "CybeRebels Hoodie",
     url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-hoodie",
-    price: "From $36.24",
     type: "Hoodie",
     image: "/merch/cyberebels-hoodie.jpg",
     blurb: "Black pullover hoodie with the CybeRebels hex icon on the chest.",
@@ -34,7 +32,6 @@ export const MERCH = [
   {
     name: "CybeRebels Supersoft Tee",
     url: "https://cyberebels-shop.fourthwall.com/products/bella-canvas-unisex-supersoft-t-shirt",
-    price: "From $22",
     type: "T-shirt",
     image: "/merch/supersoft-tee.jpg",
     blurb: "Bella+Canvas unisex supersoft tee in black, white, ash or heather.",
