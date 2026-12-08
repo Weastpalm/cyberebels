@@ -61,6 +61,7 @@ export const STATIC_ROUTES = [
   { path: "/privacy-tools", src: P + "PrivacyTools.jsx", priority: 0.7, changefreq: "monthly" },
   { path: "/de-google", src: P + "DeGoogle.jsx", priority: 0.6, changefreq: "monthly" },
   { path: "/self-defense", src: P + "SelfDefense.jsx", priority: 0.6, changefreq: "monthly" },
+  { path: "/merch", src: P + "Merch.jsx", priority: 0.5, changefreq: "monthly" },
   { path: "/about", src: P + "About.jsx", priority: 0.4, changefreq: "yearly" },
   { path: "/contact", src: P + "Contact.jsx", priority: 0.4, changefreq: "yearly" },
   { path: "/privacy-policy", src: P + "PrivacyPolicy.jsx", priority: 0.3, changefreq: "yearly" },

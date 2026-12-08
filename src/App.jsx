@@ -50,6 +50,7 @@ import About from "./pages/About.jsx";
 import Contact from "./pages/Contact.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
 import Disclaimer from "./pages/Disclaimer.jsx";
+import Merch from "./pages/Merch.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -133,6 +134,7 @@ export default function App() {
             <Route path="/de-google" element={<DeGoogle />} />
             <Route path="/self-defense" element={<SelfDefense />} />
             {/* Info / legal */}
+            <Route path="/merch" element={<Merch />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
