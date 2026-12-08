@@ -2,8 +2,6 @@ import { useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import ThemeSwitcher from "./ThemeSwitcher.jsx";
 import Logo from "./Logo.jsx";
-import { SHOP_URL } from "../data/merch.js";
-import { SITE_X_URL } from "../lib/site.js";
 
 const TOOLS_GROUPS = [
   { heading: "Browse", links: [["/tools", "All tools"]] },
@@ -17,8 +15,6 @@ const MORE_GROUPS = [
   { heading: "Stay sharp", links: [["/scam-alerts", "Scam Alert (weekly)"], ["/glossary", "Security Glossary"]] },
   { heading: "Site", links: [["/about", "About"], ["/merch", "Merch"], ["/contact", "Contact"], ["/disclaimer", "Disclosure"], ["/privacy-policy", "Privacy Policy"]] },
 ];
-
-const X_SVG = (s) => (<svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>);
 
 const REPORT_SVG = (s) => (<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>);
 
@@ -77,11 +73,9 @@ export default function Navbar() {
           <TopLink to="/blog">Blog</TopLink>
           <Dropdown label="VPNs" to="/best-vpns" groups={VPN_GROUPS} active={vpnActive} />
           <Dropdown label="More" groups={MORE_GROUPS} active={moreActive} align="right" />
-          <a href={SHOP_URL} target="_blank" rel="noopener" className="py-1 font-mono text-[13px] tracking-tight text-brand transition-colors hover:text-ink">Shop ↗</a>
           <a href="https://www.ic3.gov/" target="_blank" rel="noopener noreferrer" title="Report cybercrime to the FBI's IC3" className="inline-flex items-center gap-1.5 rounded-md border border-danger/50 bg-danger/5 px-2.5 py-1.5 font-mono text-[12px] font-bold text-danger transition-colors hover:bg-danger/10">
             {REPORT_SVG(13)} Report Crime
           </a>
-          <a href={SITE_X_URL} target="_blank" rel="noopener" aria-label="Cyber Rebels on X" title="Follow @cyberebels on X" className="text-muted transition-colors hover:text-brand">{X_SVG(16)}</a>
           <ThemeSwitcher />
         </div>
 
@@ -101,10 +95,6 @@ export default function Navbar() {
             <a href="https://www.ic3.gov/" target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="my-2 flex items-center justify-center gap-2 rounded-lg border border-danger/50 bg-danger/10 py-3 font-mono text-sm font-bold text-danger">
               {REPORT_SVG(16)} Report Cybercrime ↗
             </a>
-            <div className="mb-2 grid grid-cols-2 gap-2">
-              <a href={SHOP_URL} target="_blank" rel="noopener" onClick={() => setOpen(false)} className="flex items-center justify-center rounded-lg border border-brand/50 bg-brand/5 py-3 font-mono text-sm font-bold text-brand">Shop merch ↗</a>
-              <a href={SITE_X_URL} target="_blank" rel="noopener" onClick={() => setOpen(false)} className="flex items-center justify-center gap-2 rounded-lg border border-line py-3 font-mono text-sm font-bold text-ink">{X_SVG(14)} Follow on X</a>
-            </div>
             {[["Tools", "/tools", TOOLS_GROUPS], ["VPNs", "/best-vpns", VPN_GROUPS], ["More", null, MORE_GROUPS]].map(([title, hub, groups], idx) => (
               <div key={title}>
                 {idx === 1 && (<>
