@@ -3,6 +3,7 @@ import Seo from "../components/Seo.jsx";
 import Article from "../components/Article.jsx";
 import { getPost, POSTS } from "../data/posts.js";
 import ShareBar from "../components/ShareBar.jsx";
+import MerchBanner from "../components/MerchBanner.jsx";
 import { related } from "../lib/related.js";
 import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from "../lib/site.js";
 
@@ -89,6 +90,8 @@ export default function BlogPost() {
           </p>
           <ShareBar url={url} title={post.title} className="mt-3" />
         </div>
+
+        <MerchBanner className="mt-6" />
 
         {others.length > 0 && (
           <div className="mt-12 border-t border-line/60 pt-8">

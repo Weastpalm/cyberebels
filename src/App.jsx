@@ -53,6 +53,8 @@ import Disclaimer from "./pages/Disclaimer.jsx";
 import Merch from "./pages/Merch.jsx";
 import SecurityCheckup from "./pages/SecurityCheckup.jsx";
 import PhotoMetadata from "./pages/PhotoMetadata.jsx";
+import Glossary from "./pages/Glossary.jsx";
+import ScamAlerts from "./pages/ScamAlerts.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -137,6 +139,8 @@ export default function App() {
             <Route path="/self-defense" element={<SelfDefense />} />
             <Route path="/security-checkup" element={<SecurityCheckup />} />
             <Route path="/photo-metadata" element={<PhotoMetadata />} />
+            <Route path="/glossary" element={<Glossary />} />
+            <Route path="/scam-alerts" element={<ScamAlerts />} />
             {/* Info / legal */}
             <Route path="/merch" element={<Merch />} />
             <Route path="/about" element={<About />} />
