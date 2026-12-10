@@ -30,6 +30,20 @@ export const MERCH = [
     blurb: "Black pullover hoodie with the CybeRebels hex icon on the chest.",
   },
   {
+    name: "CybeRebels Beanie",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-beanie",
+    type: "Beanie",
+    image: "/merch/cyberebels-beanie.jpg",
+    blurb: "Black cuffed beanie with the embroidered CybeRebels logo.",
+  },
+  {
+    name: "CybeRebels Bucket Hat",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-bucket-hat",
+    type: "Hat",
+    image: "/merch/cyberebels-bucket-hat.jpg",
+    blurb: "Black bucket hat with the embroidered CybeRebels logo.",
+  },
+  {
     name: "CybeRebels Dad Hat",
     url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-hat",
     type: "Hat",
@@ -42,6 +56,20 @@ export const MERCH = [
     type: "Mug",
     image: "/merch/cyberebels-mug.jpg",
     blurb: "White mug with the CybeRebels logo.",
+  },
+  {
+    name: "CybeRebels Black Mug",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-mug-black",
+    type: "Mug",
+    image: "/merch/cyberebels-mug-black.jpg",
+    blurb: "Glossy black mug: logo on one side, \"$ ./coffee --run\" on the other.",
+  },
+  {
+    name: "CybeRebels Koozie",
+    url: "https://cyberebels-shop.fourthwall.com/products/cyberebels-koozie",
+    type: "Koozie",
+    image: "/merch/cyberebels-koozie.jpg",
+    blurb: "Can koozie. Stay cool, stay patched.",
   },
   {
     name: "CybeRebels Hex Sticker",
