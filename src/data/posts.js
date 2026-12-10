@@ -3,18 +3,6 @@
 
 export const POSTS = [
   {
-    slug: "test",
-    title: "test",
-    description:
-      "test",
-    date: "2026-12-10",
-    readMins: 1,
-    tags: [],
-    body: [
-      { type: "callout", tone: "info", text: "If you find signs of a break-in, patching doesn't remove an attacker who's already inside. Take the machine off the internet, keep the logs, and bring in incident response. Rotate any passwords, keys or certificates that were stored on or used by it." },
-    ],
-  },
-  {
     slug: "nemesiis-cve-2026-142748-iis-aspnet",
     title: "NemesIIS (CVE-2026-142748): One Web Request Can Take Over a Windows Web Server",
     description:
