@@ -3,6 +3,66 @@
 
 export const POSTS = [
   {
+    slug: "nemesiis-cve-2026-142748-iis-aspnet",
+    title: "NemesIIS (CVE-2026-142748): One Web Request Can Take Over a Windows Web Server",
+    description:
+      "A critical bug in classic ASP.NET lets an attacker run code on IIS servers with a single unauthenticated request, and attacks started within hours of the patch. Who's affected, how to patch, and what to look for in your logs.",
+    date: "2026-12-09",
+    readMins: 6,
+    tags: ["vulnerabilities", "patching", "windows"],
+    body: [
+      { type: "p", text: "Microsoft's December 2026 Patch Tuesday landed on December 8 with fixes for more than 1,300 vulnerabilities. One of them matters more than the rest put together. **CVE-2026-142748**, nicknamed **NemesIIS**, is a remote code execution flaw in classic ASP.NET on the .NET Framework. It lets an attacker run their own code on a Windows web server by sending it one crafted web request. No login, no user clicking anything, no special setup on the server." },
+      { type: "p", text: "Less than a day later, attackers were already trying it. If you run anything on IIS, stop reading after the next section and go patch. Then come back." },
+
+      { type: "callout", tone: "warn", text: "Exploitation is underway. Wiz saw the first attempts at 23:22 UTC on December 8, and a much bigger wave after a public proof of concept came out around 07:00 UTC on December 9. watchTowr reports in-the-wild exploitation and says CISA added the bug to its Known Exploited Vulnerabilities list on December 9. It is rated 9.8 out of 10 (CVSS 3.1)." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Windows servers running IIS with ASP.NET on the .NET Framework**, from Windows Server 2012 through Windows Server 2025. Wiz says even a default IIS install with no custom code is exposed if ASP.NET is turned on.",
+        "**SharePoint and Exchange servers**, because they're built on the same ASP.NET compilation pipeline (per VulnCheck).",
+        "**Third-party apps built on classic ASP.NET.** These may need their own update on top of the Windows one.",
+        "**Not affected:** sites on modern .NET (ASP.NET Core / .NET 5 and later), Linux web servers, and normal home PCs that aren't hosting websites. Microsoft did ship updates for some Windows 10 and 11 versions too, so let Windows Update run anyway.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "Classic ASP.NET compiles some code on the server, on the fly, while it handles requests. The bug is a logic flaw, not a memory bug: certain special characters in the URL path can break out of the code ASP.NET generates, so the attacker's text ends up compiled and run as if it were part of the app. Microsoft classes it as improper control of code generation (CWE-94). Because it needs nothing but a reachable web server, it's about as bad as a server bug gets." },
+      { type: "p", text: "It was found by Adam Kues of Searchlight Cyber (Assetnote), who says AI models helped with the research. Expect more bugs found that way." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Find your IIS servers", text: "List every Windows server that runs IIS, starting with the ones reachable from the internet. Don't forget SharePoint and Exchange boxes, and any old intranet app someone set up years ago." },
+        { title: "Install the December .NET Framework update and reboot", text: "Microsoft says this is the real fix. The update only takes effect after a restart, so schedule the reboot today, not at the next maintenance window. Wiz lists the December 8 packages as KB5137282, KB5137284, KB5137288, KB5137289 and KB5137295; which one you need depends on your Windows and .NET version." },
+        { title: "Update third-party ASP.NET apps", text: "If a vendor ships its own copy of the vulnerable runtime pieces, it needs its own patched release. Check your vendors' advisories." },
+        { title: "Use a WAF rule only as a stopgap", text: "If you truly can't patch today, Microsoft has published custom rules for Azure Front Door and Application Gateway that block known attack patterns. Treat them as a bandage. Researcher Kevin Beaumont's advice is to patch or mitigate internet-facing servers within a day or two." },
+        { title: "Check whether you were already hit", text: "Anything exposed to the internet since December 8 should be checked, patched or not. See the next section." },
+      ]},
+
+      { type: "p", text: "To confirm a server has one of the December updates, run this in PowerShell as an administrator. If nothing comes back, the server isn't patched (or uses a package not on this list, so double-check in Windows Update history):" },
+      { type: "code", text: "Get-HotFix -Id KB5137282,KB5137284,KB5137288,KB5137289,KB5137295 -ErrorAction SilentlyContinue" },
+
+      { type: "h2", text: "Signs of an attack" },
+      { type: "ul", items: [
+        "**Odd URLs in IIS logs.** Wiz says to look in the `cs-uri-stem` field for a quote mark followed by `,1)`, Unicode line-separator characters (U+2028), VB.NET words like `HttpContext` or `Shared Sub New`, and `../` path traversal. A 200 status on its own doesn't prove anything, since many sites answer every URL with a catch-all page.",
+        "**The web server spawning a compiler, then a shell.** The strongest sign is `w3wp.exe` starting `vbc.exe` to build a page in the Temporary ASP.NET Files folder, then `cmd.exe`, `powershell.exe` or `whoami` a few seconds later.",
+        "**New files in web folders** that look like web shells, and unusual DLLs being loaded by the IIS worker process.",
+      ]},
+      { type: "callout", tone: "info", text: "If you find signs of a break-in, patching doesn't remove an attacker who's already inside. Take the server off the internet, keep the logs, and bring in incident response. Rotate any passwords, keys or certificates that were stored on or used by that machine." },
+
+      { type: "h2", text: "Why this one is a big deal" },
+      { type: "p", text: "IIS runs a huge number of company websites, intranets, SharePoint sites and Exchange servers, and they're easy to spot from the outside by their HTTP headers. A one-request, no-login bug with a public proof of concept is exactly what ransomware crews and botnets automate first. Our **Intel Radar** tracks which vulnerabilities attackers are exploiting right now, if you want to keep an eye on this one and whatever comes next." },
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Help Net Security", url: "https://www.helpnetsecurity.com/2026/12/09/nemesiis-cve-2026-142748-december-2026-patch-tuesday/", note: "December Patch Tuesday overview" },
+        { label: "Wiz analysis", url: "https://www.wiz.io/blog/cve-2026-142748-asp-net-framework-remote-code-execution-vulnerability", note: "Exploitation timeline, KBs and detection tips" },
+        { label: "Microsoft: upgrade guidance and WAF rules", url: "https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359", note: "Official patch advice and Azure WAF rules" },
+        { label: "watchTowr FAQ", url: "https://watchtowr.com/intelligence/nemesiis-microsoft-iis-cve-2026-142748-faq/", note: "Affected and fixed .NET versions" },
+        { label: "CERT-EU advisory", url: "https://cert.europa.eu/publications/security-advisories/2026-024/", note: "European government advisory" },
+      ]},
+    ],
+  },
+
+  {
     slug: "privacy-checklist-2027",
     title: "The 2027 Privacy Checklist: 12 Things to Do Before the New Year",
     description:
