@@ -12,6 +12,7 @@
 //   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
 //   POST /api/defacements  {action:"watch-settings", ntfy, email, extra}  alert settings and custom watch list (extra: sites/URLs, one per line, up to 100) for the gov watch
 //   POST /api/defacements  {action:"watch-test"}                   send a test alert
+//   POST /api/defacements  {action:"import", text}                 queue defacements pasted as rows/URLs (e.g. from zone-h's archive)
 //   POST /api/defacements  {action:"watch-test-hit"}               put a fake detection in the review queue (+ alert)
 //   GET  /api/defacements?admin=live                              live progress of the gov watch (admin)
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
@@ -28,7 +29,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { blockedOrigin } from "./_guard.js";
-import { runWatch, sendAlert, addTestHit, parseExtra, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
+import { runWatch, sendAlert, addTestHit, importList, parseExtra, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
 
 export const config = {
   path: "/api/defacements",
@@ -338,6 +339,12 @@ export default async (req) => {
         await loadUrlscanKey(s);
         return json(200, { ok: true, urlscanKey: true, urlscanKeySource: usKeySource });
       }
+      if (body.action === "import") {
+        if (typeof body.text !== "string" || !body.text.trim()) return json(400, { error: "Paste some rows or URLs first." });
+        if (body.text.length > 100000) return json(400, { error: "That's too long. Paste at most a few hundred rows at a time." });
+        const r = await importList(s, body.text, { submitScan, budgetMs: 7000 });
+        return json(200, { ok: true, ...r });
+      }
       if (body.action === "watch-test-hit") {
         const r = await addTestHit(s, reviewUrl);
         if (r.error) return json(409, { error: r.error });
@@ -372,7 +379,10 @@ export default async (req) => {
         const entry = await s.get(`pending/${body.id}`, { type: "json" });
         if (!entry) return json(404, { error: "Not in the review queue." });
         if (entry.auto?.source === "test") return json(400, { error: "This is a test hit, so it can't be published. Press Reject to remove it." });
-        const scan = scanIdFrom(body.scan) || entry.scanId || (await latestScan(entry.domain));
+        // zone-h / imported reports name an exact URL that's usually gone by now, so a scan of
+        // some other page of the domain would be the wrong picture: only use one that was pasted or taken at the time.
+        const reported = entry.auto?.source === "zone-h" || entry.auto?.source === "import";
+        const scan = scanIdFrom(body.scan) || entry.scanId || (reported ? null : await latestScan(entry.domain));
         const own = await s.get(`pdom/${entry.id}`, { type: "text" }); // page copy saved by the gov watch crawl
         let cap = null;
         if (scan) {
@@ -387,7 +397,7 @@ export default async (req) => {
           team: cleanName(body.team, false) ?? entry.team,
           reason: REASONS.includes(body.reason) ? body.reason : entry.reason,
           submittedAt: entry.submittedAt, approvedAt: new Date().toISOString(),
-          scanId: scan || null, scannedAt: cap?.scannedAt || null,
+          scanId: scan || null, scannedAt: cap?.scannedAt || null, ref: entry.auto?.ref || null,
           ip: cap?.ip || null, country: cap?.country || null, server: cap?.server || null,
           network: cap?.network || null, title: cap?.title || entry.auto?.title || null,
           mirror: { shot: Boolean(cap?.shot), dom: Boolean(cap?.dom || own) },

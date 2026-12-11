@@ -32,12 +32,21 @@ function PendingCard({ p, token, onDone }) {
         <span className="ml-auto font-mono text-xs text-faint">reported {fmtDate(p.submittedAt)}</span>
       </div>
       {p.auto?.title && <p className="mt-1 break-all font-mono text-xs text-muted">Page title: {p.auto.title}</p>}
+      {(p.auto?.ref || p.auto?.live) && (
+        <p className="mt-1 font-mono text-xs text-faint">
+          {p.auto.seenAt && <>Reported {fmtDate(p.auto.seenAt, false)}. </>}
+          {p.auto.live && <>Live check: <span className={p.auto.live === "defaced" ? "text-danger" : "text-muted"}>{p.auto.live === "defaced" ? "still defaced (copy saved)" : p.auto.live}</span>. </>}
+          {p.auto.ref && /^https:\/\/www\.zone-h\.org\//.test(p.auto.ref) && <a href={p.auto.ref} target="_blank" rel="noopener noreferrer" className="link-accent">zone-h mirror ↗</a>}
+        </p>
+      )}
       <p className="mt-1 font-mono text-xs text-faint">
         {p.scanId
           ? <>Fresh scan: <a href={`https://urlscan.io/result/${p.scanId}/`} target="_blank" rel="noopener noreferrer" className="link-accent">check it on urlscan.io ↗</a></>
           : p.auto?.source === "test"
           ? <>Test hit made from the gov watch panel. It can't be published; press Reject to remove it.</>
-          : p.auto?.source === "crawl"
+          : (p.auto?.source === "zone-h" || p.auto?.source === "import") && p.auto?.live !== "defaced"
+          ? <>The page was already cleaned up when checked, so there's no capture. Compare with the zone-h mirror, then use Publish without mirror, or paste a urlscan link if one exists.</>
+          : p.auto?.source === "crawl" || p.auto?.live === "defaced"
           ? <>The crawler saved a copy of the page; approving publishes it as the mirror. <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">urlscan scans ↗</a></>
           : <>No fresh scan (no urlscan key). <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">Look at existing scans ↗</a></>}
       </p>
@@ -91,7 +100,7 @@ function nextRun(now = new Date()) {
   d.setUTCHours(d.getUTCHours() + 1);
   return d;
 }
-const PHASES = { starting: "Starting", urlscan: "Searching urlscan.io", "watch list": "Checking the watch list", crawl: "Crawling", done: "Finished" };
+const PHASES = { starting: "Starting", urlscan: "Searching urlscan.io", "zone-h": "Reading the zone-h feed", "watch list": "Checking the watch list", crawl: "Crawling", done: "Finished" };
 
 // Live view of the gov watch: polls every 1.5 s while a run is going, every 15 s otherwise.
 function WatchProgress({ token, watch, fast }) {
@@ -201,6 +210,39 @@ function UrlscanKeyForm({ token, keySet, source, onSaved }) {
   );
 }
 
+function ImportPanel({ token, onDone }) {
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function go(e) {
+    e.preventDefault(); setBusy(true); setMsg(null);
+    const r = await adminAction(token, { action: "import", text });
+    setBusy(false);
+    if (!r.ok) return setMsg({ bad: true, text: r.error || "Failed." });
+    const live = r.added.filter((a) => a.live === "defaced").length;
+    const lines = [`Added ${r.added.length} to the queue (${live} still defaced, copy saved).`];
+    if (r.known.length) lines.push(`${r.known.length} already in the queue or archive.`);
+    if (r.truncated.length) lines.push(`${r.truncated.length} skipped because the URL was cut short with "...": ${r.truncated.join(", ")}. Open the mirror on zone-h and paste the full URL.`);
+    setMsg({ text: lines.join(" ") });
+    if (r.added.length) { setText(""); onDone(); }
+  }
+  return (
+    <form className="panel mt-6 p-5" onSubmit={go}>
+      <p className="mono-label">// import reported defacements</p>
+      <p className="mt-2 text-sm text-muted">
+        Paste rows copied from zone-h's archive (or any list of URLs, one per line). Each URL is checked live: if it's still
+        defaced a copy is saved, otherwise it's queued as reported. Notifier and date are taken from zone-h rows.
+      </p>
+      <textarea className="field mt-3 h-32 py-2 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)}
+        placeholder={"2026/12/10\tmagelang6etar\t\tM\t\tUnited States\t\tallowances.state.gov/m6.txt\tWin 2016\tmirror\nhttps://example.gov/hacked.html"} />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button disabled={busy || !text.trim()} className="btn-primary px-3 py-2 text-xs">{busy ? "Checking…" : "Import"}</button>
+        {msg && <p className={`font-mono text-xs ${msg.bad ? "text-danger" : "text-brand"}`}>{msg.text}</p>}
+      </div>
+    </form>
+  );
+}
+
 function WatchPanel({ token, watch, settings, onRan }) {
   const extraText = (settings?.extra || []).join("\n");
   const [f, setF] = useState({ ntfy: settings?.ntfy || "", email: settings?.email || "", extra: extraText });
@@ -223,8 +265,8 @@ function WatchPanel({ token, watch, settings, onRan }) {
       onRan();
     }
     if (action === "watch-run") {
-      const u = r.run?.urlscan, c = r.run?.crawl, x = r.run?.extra;
-      setMsg({ text: `Done: urlscan ${u?.error ? "failed (" + u.error + ")" : `${u?.hits ?? 0} gov hit(s)`}, crawled ${c?.checked ?? 0} sites${x ? `, watch list ${x.checked} checked` : ""}, ${r.run?.added ?? 0} new in the queue.` });
+      const u = r.run?.urlscan, c = r.run?.crawl, x = r.run?.extra, z = r.run?.zoneh;
+      setMsg({ text: `Done: urlscan ${u?.error ? "failed (" + u.error + ")" : `${u?.hits ?? 0} gov hit(s)`}, crawled ${c?.checked ?? 0} sites${x ? `, watch list ${x.checked} checked` : ""}${z && !z.error ? `, zone-h ${z.hits} new gov` : ""}, ${r.run?.added ?? 0} new in the queue.` });
       onRan();
     }
   }
@@ -237,7 +279,7 @@ function WatchPanel({ token, watch, settings, onRan }) {
       <p className="mono-label">// gov watch</p>
       <p className="mt-2 text-sm text-muted">
         Every hour the site checks urlscan.io for government pages titled like a defacement
-        ("Hacked by …") and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~17,000"} US
+        ("Hacked by …"), reads zone-h's public feed of notable defacements, and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~17,000"} US
         .gov domains in CISA's list plus their subdomains from certificate logs (https, falling back to http), picking up
         where the last run stopped. Sites on the watch list below are checked every run. Hits land in this queue and send an alert.
       </p>
@@ -247,6 +289,7 @@ function WatchPanel({ token, watch, settings, onRan }) {
           {last.crawl && <span>Crawl: {last.crawl.checked} sites ({last.crawl.reachable} answered), {last.crawl.hits} hit(s) · {rotation.toLocaleString()} hosts in rotation · position {pct}% · full passes {watch.passes || 0}</span>}
           {watch.subsLookedUp > 0 && <span>Subdomains looked up for {watch.subsLookedUp.toLocaleString()} of {(watch.listSize || 0).toLocaleString()} .gov domains so far</span>}
           {last.extra && <span>Watch list: {last.extra.checked} checked, {last.extra.hits} hit(s)</span>}
+          {last.zoneh && <span>zone-h feed: {last.zoneh.error ? `error: ${last.zoneh.error}` : `${last.zoneh.gov} government of ${last.zoneh.items} latest, ${last.zoneh.hits} new (${last.zoneh.defaced} still defaced)`}</span>}
         </> : <span>Hasn't run yet. It runs on the live site every hour, on the hour (UTC), or press Run now.</span>}
       </div>
       <WatchProgress token={token} watch={watch} fast={busy === "watch-run"} />
@@ -350,6 +393,7 @@ export default function DefacementsReview() {
               {pending.status === "done" && <span className="font-mono text-xs text-faint">{pending.items.length} waiting · urlscan key {pending.urlscanKey ? "set" : "not set"}</span>}
             </div>
             {pending.status === "done" && <UrlscanKeyForm token={token} keySet={pending.urlscanKey} source={pending.urlscanKeySource} onSaved={() => load()} />}
+            {pending.status === "done" && <ImportPanel token={token} onDone={() => load()} />}
             {pending.status === "done" && <WatchPanel token={token} watch={pending.watch} settings={pending.watchSettings} onRan={() => load()} />}
             {pending.status === "loading" && <p className="mt-6 font-mono text-sm text-faint">Loading…</p>}
             {pending.status === "error" && <p className="mt-6 font-mono text-sm text-danger">{pending.error}</p>}

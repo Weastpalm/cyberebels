@@ -78,6 +78,7 @@ export default function DefacementMirror() {
                   {e.homepage ? "Homepage" : "Inner page"}
                   {state.same > 1 && <> · <span className="text-warn">mass ({state.same} sites on this IP)</span></>}
                 </Row>
+                {!e.scanId && e.ref && /^https:\/\/www\.zone-h\.org\/mirror\/id\/\d+$/.test(e.ref) && <Row k="Source"><a href={e.ref} target="_blank" rel="noopener noreferrer" className="link-accent">zone-h.org mirror ↗</a></Row>}
                 {e.scanId && <Row k="Source"><a href={`https://urlscan.io/result/${e.scanId}/`} target="_blank" rel="noopener noreferrer" className="link-accent">urlscan.io scan ↗</a></Row>}
                 <p className="mt-4 text-xs text-faint">
                   Is this your site? We'll remove it on request: <a href="mailto:info@cyberebels.com?subject=Defacement%20archive%20removal" className="link-accent">info@cyberebels.com</a>.

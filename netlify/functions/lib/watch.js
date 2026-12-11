@@ -1,7 +1,7 @@
 // Gov defacement watch: finds defaced government sites and puts them in the
 // Defacement Archive review queue, then sends a push/email alert.
 //
-// Three sources, run by netlify/functions/deface-watch.js every hour:
+// Four sources, run by netlify/functions/deface-watch.js every hour:
 //  1. urlscan.io search: recent scans (by anyone) of government pages whose title reads
 //     like a defacement ("Hacked by …"). Catches defaced sub-pages too, as long as
 //     somebody has scanned them.
@@ -13,6 +13,9 @@
 //     defacement dropped on a hidden path (like /b0yz.html) is only found through
 //     source 1, source 3 or a report sent in through the notify form.
 //  3. Custom watch list (watch/settings.extra): sites or exact URLs checked every run.
+//  4. zone-h's public "special defacements" feed: government URLs reported there (mostly
+//     files dropped on hidden paths), checked live and linked to zone-h's mirror.
+// Rows copied from zone-h's archive can also be pasted into the review page (importList).
 //
 // Blobs (store "defacements"): watch/live (progress of the current run), watch/state, watch/domains, watch/subs, watch/seen, watch/settings,
 // watch/budget/<day>, pending/<id> (queue entries), pdom/<id> (crawled page copy).
@@ -66,6 +69,7 @@ export function cleanAttacker(raw) {
     .replace(NAME_CHARS, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim();
   return s || "Unknown";
 }
+const named = (raw) => { const n = cleanAttacker(raw); return n === "Unknown" ? "" : n; };
 
 export function titleOf(html) {
   const m = String(html || "").match(/<title[^>]*>([\s\S]{0,400}?)<\/title>/i);
@@ -172,6 +176,91 @@ export async function hostExists(host) {
 }
 
 // stop: optional AbortSignal that ends every request of the run at its deadline.
+// ---------- zone-h "special defacements" feed ----------
+// zone-h's public RSS of its latest (about 20) notable defacements, many of them government
+// sites and most of them files dropped on hidden paths that a front-page crawl can't see.
+// Used as a lead only: each new government URL is fetched to check it and save our own copy,
+// and the queue entry links back to zone-h's mirror. Its archive pages sit behind an anti-bot
+// check, so they're not read; paste rows from them into the import box instead.
+export const ZONEH_FEED = "https://www.zone-h.org/rss/specialdefacements";
+const cdata = (s) => String(s || "").replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g, "").trim();
+export function parseZoneH(xml) {
+  const out = [];
+  for (const m of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const tag = (n) => cdata((m[1].match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`)) || [])[1]);
+    const url = tag("title"), desc = tag("description");
+    const by = (desc.match(/notified by\s+(.+)$/i) || [])[1] || "";
+    const at = Date.parse(tag("pubDate"));
+    if (/^https?:\/\//i.test(url)) out.push({ url, mirror: tag("link").replace(/^http:/, "https:"), notifier: by.trim(), at: isNaN(at) ? null : new Date(at).toISOString() });
+  }
+  return out;
+}
+async function zonehSource(seen, deadline) {
+  const stopCtrl = new AbortController(); const stop = stopCtrl.signal;
+  const timer = setTimeout(() => stopCtrl.abort(), Math.max(0, deadline - Date.now()));
+  try {
+  const r = await fetchT(ZONEH_FEED, { headers: { "User-Agent": UA } }, Math.min(8000, Math.max(1000, deadline - Date.now())));
+  if (!r.ok) throw new Error(`zone-h feed returned ${r.status}`);
+  const items = parseZoneH(await r.text());
+  const gov = items.filter((x) => { try { return isGovHost(new URL(x.url).hostname); } catch { return false; } });
+  const fresh = gov.filter((x) => !seen[x.url.replace(/#.*$/, "")]);
+  const hits = [];
+  await pool(fresh, 10, async (x) => {
+    const c = await checkUrl(x.url, "zone-h", stop);
+    hits.push({
+      url: x.url, source: "zone-h", ref: x.mirror, seenAt: x.at,
+      attacker: named(x.notifier) || c.hit?.attacker || "Unknown",
+      title: c.hit?.title || "", html: c.hit?.html, noScan: !c.hit,
+      live: c.hit ? "defaced" : c.ok ? `gone (HTTP ${c.status})` : "no answer",
+    });
+  }, deadline - 500);
+  return { items: items.length, gov: gov.length, hits };
+  } finally { clearTimeout(timer); }
+}
+
+// ---------- pasted list (rows copied from zone-h's archive or any list of URLs) ----------
+// One defacement per line. Takes the URL from each line; for tab-separated zone-h rows
+// (Date, Notifier, H, M, R, L, flag, Domain, OS, View) also the notifier and date.
+// URLs that zone-h shortened with "..." can't be used and are reported back.
+export function parseImport(text) {
+  const rows = [], truncated = [];
+  for (let line of String(text || "").split(/\r?\n/).slice(0, 300)) {
+    line = line.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();   // markdown links -> their text
+    if (!line || /^date\s+notifier/i.test(line)) continue;
+    const cols = line.split("\t").map((c) => c.trim());
+    const cand = (cols.length > 2 ? cols : line.split(/\s+/)).find((c) => /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(c.replace(/(\.\.\.|…)$/, "")) && /\.[a-z]{2,}(\/|$|\.\.\.|…)/i.test(c));
+    if (!cand) continue;
+    if (/(\.\.\.|…)$/.test(cand)) { truncated.push(cand); continue; }
+    const url = /^https?:\/\//i.test(cand) ? cand : `http://${cand}`;
+    const date = cols.length > 2 && /^\d{4}\/\d{2}\/\d{2}$/.test(cols[0]) ? new Date(cols[0].replace(/\//g, "-") + "T00:00:00Z").toISOString() : null;
+    const notifier = cols.length > 2 && cols[1] && cols[1] !== "-1" ? cols[1] : "";
+    rows.push({ url, notifier, date });
+  }
+  return { rows, truncated };
+}
+export async function importList(s, text, { submitScan, budgetMs = 7000 } = {}) {
+  const deadline = Date.now() + budgetMs;
+  const { rows, truncated } = parseImport(text);
+  const stop = new AbortController(); const st = setTimeout(() => stop.abort(), Math.max(0, budgetMs - 1500));
+  const checked = new Map();
+  await pool(rows, 20, async (r) => { checked.set(r.url, await checkUrl(r.url, "import", stop.signal)); }, deadline - 2000);
+  clearTimeout(st);
+  const seen = (await s.get("watch/seen", { type: "json" })) || {};
+  const added = [], known = [];
+  for (const r of rows) {
+    const c = checked.get(r.url) || {};
+    const entry = await addToQueue(s, {
+      url: r.url, source: "import", seenAt: r.date, attacker: named(r.notifier) || c.hit?.attacker || "Unknown",
+      title: c.hit?.title || "", html: c.hit?.html, noScan: !c.hit,
+      live: c.hit ? "defaced" : c.ok ? `gone (HTTP ${c.status})` : checked.has(r.url) ? "no answer" : "not checked",
+    }, c.hit ? submitScan : undefined);
+    seen[r.url] = new Date().toISOString();
+    if (entry) added.push({ url: entry.url, live: entry.auto.live }); else known.push(r.url);
+  }
+  await s.setJSON("watch/seen", seen);
+  return { added, known, truncated };
+}
+
 async function checkUrl(url, source, stop) {
   // One timer covers the request and the body read, so a slow server can't stall the run.
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), PAGE_TIMEOUT);
@@ -269,7 +358,7 @@ async function loadDomains(s, state) {
   return cached?.list || [];
 }
 
-async function addToQueue(s, hit, submitScan) {
+export async function addToQueue(s, hit, submitScan) {
   const u = normUrl(hit.url);
   if (!u) return null;
   const { blobs } = await s.list({ prefix: "pending/" });
@@ -282,8 +371,9 @@ async function addToQueue(s, hit, submitScan) {
   const entry = {
     id, ...u, attacker: hit.attacker || "Unknown", team: "", reason: "Not stated",
     submittedAt: new Date().toISOString(),
-    scanId: hit.scanId || (submitScan ? await submitScan(u.url) : null),
-    auto: { source: hit.source, title: hit.title || "", seenAt: hit.seenAt || null },
+    // A fresh scan only helps while the page is still defaced; don't capture a cleaned-up page.
+    scanId: hit.scanId || (submitScan && !hit.noScan ? await submitScan(u.url) : null),
+    auto: { source: hit.source, title: hit.title || "", seenAt: hit.seenAt || null, ref: hit.ref || null, live: hit.live || null },
   };
   if (hit.html) await s.set(`pdom/${id}`, hit.html);
   await s.setJSON(`pending/${id}`, entry);
@@ -348,6 +438,15 @@ export async function runWatch(s, opts = {}) {
     run.urlscan = { results: u.results, hits: u.hits.length };
     found.push(...u.hits);
   } catch (e) { run.urlscan = { error: String(e.message || e) }; }
+
+  if (opts.zoneh !== false) {
+    rep.update({ phase: "zone-h" });
+    try {
+      const z = await zonehSource(seen, Math.min(deadline - 3000, Date.now() + 10000));
+      run.zoneh = { items: z.items, gov: z.gov, hits: z.hits.length, defaced: z.hits.filter((h) => h.live === "defaced").length };
+      found.push(...z.hits);
+    } catch (e) { run.zoneh = { error: String(e.message || e) }; }
+  }
 
   const settings = (await s.get("watch/settings", { type: "json" })) || {};
   const extra = parseExtra(settings.extra);
