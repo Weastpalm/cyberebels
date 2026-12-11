@@ -5,7 +5,7 @@
 //   GET  /api/defacements?mirror=ID&kind=dom  -> stored page copy (HTML, scripts blocked by CSP sandbox)
 //   POST /api/defacements  {url, attacker, team, reason}  -> public "notify" (goes to the review queue)
 //
-// Admin (header x-admin-token must equal the DEFACE_ADMIN_TOKEN env var):
+// Admin (header x-admin-token = the review password, see ADMIN_HASH below):
 //   GET  /api/defacements?admin=pending       -> review queue
 //   POST /api/defacements  {action:"approve", id, scan?, force?}   capture mirror + publish
 //   POST /api/defacements  {action:"reject", id}                   drop from the queue
@@ -17,6 +17,7 @@
 //
 // Data lives in Netlify Blobs (store "defacements"): index (approved list), pending/<id>,
 // shot/<id> (png), dom/<id> (html).
+import { createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { blockedOrigin } from "./_guard.js";
 
@@ -78,13 +79,20 @@ export function cleanName(raw, required) {
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const okId = (id) => typeof id === "string" && /^[a-z0-9]{8,20}$/.test(id);
 
+// Review-page password. The DEFACE_ADMIN_TOKEN env var wins if it's set in Netlify.
+// Otherwise the password is checked against this SHA-256 hash, so it works with no
+// Netlify settings. The password itself is 32 random characters and is never committed.
+// To rotate: hash a new random password (sha256, hex) and replace the value below.
+const ADMIN_HASH = "fb4b89c9146404a1f7eac07813c215372d466427ec81136761f8f747233a8cc0";
 function isAdmin(req) {
-  const want = process.env.DEFACE_ADMIN_TOKEN || "";
   const got = req.headers.get("x-admin-token") || "";
-  if (want.length < 12 || got.length !== want.length) return false;
-  let diff = 0;
-  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
-  return diff === 0;
+  if (!got || got.length > 200) return false;
+  const env = process.env.DEFACE_ADMIN_TOKEN || "";
+  const want = env.length >= 12
+    ? createHash("sha256").update(env).digest()
+    : Buffer.from(ADMIN_HASH, "hex");
+  const have = createHash("sha256").update(got).digest();
+  return want.length === have.length && timingSafeEqual(want, have);
 }
 
 // ---------- urlscan ----------

@@ -87,12 +87,12 @@ export default function DefacementsReview() {
         {!token ? (
           <form className="panel mt-6 max-w-md p-5" onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem(TOKEN_KEY, input.trim()); setToken(input.trim()); setInput(""); }}>
             <label>
-              <span className="mono-label">Admin token</span>
+              <span className="mono-label">Review password</span>
               <input type="password" className="field mt-1" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="current-password" />
             </label>
             <button className="btn-primary mt-3">Unlock</button>
             {pending.status === "error" && <p className="mt-2 font-mono text-xs text-danger">{pending.error}</p>}
-            <p className="mt-3 text-xs text-faint">This is the DEFACE_ADMIN_TOKEN value set in Netlify. It's kept in this browser tab only.</p>
+            <p className="mt-3 text-xs text-faint">It's kept in this browser tab only and cleared when you close it.</p>
           </form>
         ) : (
           <>
