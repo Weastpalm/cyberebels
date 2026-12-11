@@ -31,6 +31,8 @@ export const STATIC_ROUTES = [
   { path: "/fingerprint", src: P + "Fingerprint.jsx", priority: 0.9, changefreq: "monthly" },
   { path: "/anti-detect", src: P + "AntiDetect.jsx", priority: 0.7, changefreq: "monthly" },
   { path: "/osint/intel", src: P + "osint/IntelRadar.jsx", priority: 0.8, changefreq: "weekly" },
+  { path: "/osint/defacements", src: P + "osint/Defacements.jsx", priority: 0.8, changefreq: "daily" },
+  { path: "/osint/defacements/review", src: P + "osint/DefacementsReview.jsx", sitemap: false }, // admin, noindex
   { path: "/osint/email", src: P + "osint/EmailHeaders.jsx", priority: 0.8, changefreq: "monthly" },
   { path: "/osint/domain", src: P + "osint/DomainIntel.jsx", priority: 0.8, changefreq: "monthly" },
   { path: "/osint/redirects", src: P + "osint/Redirects.jsx", priority: 0.8, changefreq: "monthly" },

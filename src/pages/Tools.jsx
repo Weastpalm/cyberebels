@@ -31,6 +31,7 @@ const ICONS = {
   shield: <svg {...ti}><path d="M12 3 5 6v5c0 4 3 7 7 8 4-1 7-4 7-8V6Z" /></svg>,
   atom: <svg {...ti}><circle cx="12" cy="12" r="1.6" /><ellipse cx="12" cy="12" rx="9" ry="4" /><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(120 12 12)" /></svg>,
   swap: <svg {...ti}><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>,
+  flagpole: <svg {...ti}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>,
   ban: <svg {...ti}><circle cx="12" cy="12" r="9" /><path d="m5 5 14 14" /></svg>,
   camera: <svg {...ti}><path d="M4 8h3l2-3h6l2 3h3v11H4Z" /><circle cx="12" cy="13" r="3.5" /></svg>,
   check: <svg {...ti}><path d="M12 3 5 6v5c0 4 3 7 7 8 4-1 7-4 7-8V6Z" /><path d="m9 12 2 2 4-4" /></svg>,
@@ -43,6 +44,7 @@ const CATS = [
     tools: [
       ["/osint/recon", "Threat Lookup", "Check any IP, domain, URL or file hash across VirusTotal, AbuseIPDB & Shodan.", "search"],
       ["/osint/intel", "Intel Radar", "Live exploited CVEs (CISA KEV) plus ransomware, dark-web & DDoS feeds.", "radar"],
+      ["/osint/defacements", "Defacement Archive", "Reported website defacements with attacker, server details and a saved mirror.", "flagpole"],
       ["/osint/email", "Email & Phishing Analyzer", "Headers, SPF/DKIM/DMARC, extracted links and a phishing score.", "mail"],
       ["/osint/domain", "Domain Intel", "Registration age, registrar, nameservers, DNS and a risk score.", "globe"],
       ["/osint/ssl", "SSL Inspector", "Live TLS certificate: issuer, expiry and every hostname covered.", "lock"],
