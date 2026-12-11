@@ -10,6 +10,8 @@ function PendingCard({ p, token, onDone }) {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // Screenshot of the scan in the link box (urlscan serves screenshots publicly).
+  const shotId = (String(f.scan).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [])[0]?.toLowerCase() || null;
 
   async function act(action, extra = {}) {
     setBusy(true); setMsg(null);
@@ -35,6 +37,18 @@ function PendingCard({ p, token, onDone }) {
           ? <>The crawler saved a copy of the page; approving publishes it as the mirror. <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">urlscan scans ↗</a></>
           : <>No fresh scan (no urlscan key). <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">Look at existing scans ↗</a></>}
       </p>
+      {shotId && (
+        <a key={shotId} href={`https://urlscan.io/result/${shotId}/`} target="_blank" rel="noopener noreferrer" className="mt-3 block overflow-hidden rounded border border-line/60 bg-black">
+          <img
+            src={`https://urlscan.io/screenshots/${shotId}.png`}
+            alt={`urlscan.io screenshot of ${p.domain}`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="block max-h-[28rem] w-full object-contain object-top"
+            onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }}
+          />
+        </a>
+      )}
       <div className="mt-3 grid gap-2 sm:grid-cols-4">
         <input className="field py-2" value={f.attacker} onChange={set("attacker")} aria-label="Attacker" />
         <input className="field py-2" value={f.team} onChange={set("team")} placeholder="Team" aria-label="Team" />
