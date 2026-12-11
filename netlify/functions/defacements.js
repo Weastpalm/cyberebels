@@ -10,7 +10,7 @@
 //   POST /api/defacements  {action:"approve", id, scan?, force?}   capture mirror + publish
 //   POST /api/defacements  {action:"reject", id}                   drop from the queue
 //   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
-//   POST /api/defacements  {action:"watch-settings", ntfy, email}  alert settings for the gov watch
+//   POST /api/defacements  {action:"watch-settings", ntfy, email, extra}  alert settings and custom watch list (extra: sites/URLs, one per line, up to 100) for the gov watch
 //   POST /api/defacements  {action:"watch-test"}                   send a test alert
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
@@ -23,7 +23,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { blockedOrigin } from "./_guard.js";
-import { runWatch, sendAlert, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
+import { runWatch, sendAlert, parseExtra, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
 
 export const config = {
   path: "/api/defacements",
@@ -246,8 +246,9 @@ export default async (req) => {
         if (ntfy && !TOPIC_RE.test(ntfy)) return json(400, { error: "The topic must be 12 to 64 letters, numbers, - or _." });
         if (email && !EMAIL_RE.test(email)) return json(400, { error: "That email address doesn't look right." });
         if (email && !ntfy) return json(400, { error: "Email alerts are sent through ntfy, so a topic is needed too." });
-        await s.setJSON("watch/settings", { ntfy, email });
-        return json(200, { ok: true });
+        const extra = parseExtra(typeof body.extra === "string" || Array.isArray(body.extra) ? body.extra : "");
+        await s.setJSON("watch/settings", { ntfy, email, extra });
+        return json(200, { ok: true, extra });
       }
       if (body.action === "watch-test") {
         const settings = await s.get("watch/settings", { type: "json" });
