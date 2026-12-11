@@ -153,15 +153,29 @@ function WatchProgress({ token, watch, fast }) {
 function UrlscanKeyForm({ token, keySet, source, onSaved }) {
   const [key, setKey] = useState("");
   const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   async function save(value) {
-    setBusy(true); setMsg(null);
+    setBusy(value ? "save" : "remove"); setMsg(null);
     const r = await adminAction(token, { action: "urlscan-key", key: value });
-    setBusy(false);
+    setBusy("");
     if (!r.ok) return setMsg({ bad: true, text: r.error || "Failed." });
     setKey("");
     setMsg({ text: value ? "Saved. urlscan.io accepted the key." : "Key removed." });
     onSaved();
+  }
+  async function test() {
+    setBusy("test"); setMsg(null);
+    const r = await adminAction(token, { action: "urlscan-test" });
+    setBusy("");
+    if (!r.ok) return setMsg({ bad: true, text: r.error || "Failed." });
+    const t = r.test || {};
+    if (!t.accepted) return setMsg({ bad: true, text: `urlscan.io rejected the key (HTTP ${t.quotaStatus}). Paste a new one.` });
+    const parts = [`Key works (${t.scope === "user" ? "your account" : t.scope || "?"} limits)`];
+    if (t.search) parts.push(`searches left today ${t.search}`);
+    if (t.retrieve) parts.push(`result downloads left ${t.retrieve}`);
+    if (t.scans) parts.push(`scans left ${t.scans}`);
+    parts.push(t.resultStatus === 200 ? "full scan results: OK" : `full scan results: HTTP ${t.resultStatus ?? "?"}`);
+    setMsg({ bad: t.resultStatus !== 200, text: parts.join(" · ") });
   }
   return (
     <div className="panel mt-6 p-5">
@@ -174,9 +188,12 @@ function UrlscanKeyForm({ token, keySet, source, onSaved }) {
       {source !== "netlify" && (
         <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) save(key.trim()); }}>
           <input type="password" autoComplete="off" spellCheck={false} className="field max-w-sm py-2 font-mono text-xs" value={key} onChange={(e) => setKey(e.target.value)} placeholder={keySet ? "paste a new key to replace it" : "paste your urlscan API key"} aria-label="urlscan API key" />
-          <button disabled={busy || !key.trim()} className="btn-primary px-3 py-2 text-xs">{busy ? "Checking…" : "Save key"}</button>
-          {keySet && <button type="button" disabled={busy} onClick={() => save("")} className="btn-ghost px-3 py-2 text-xs hover:border-danger hover:text-danger">Remove</button>}
+          <button disabled={!!busy || !key.trim()} className="btn-primary px-3 py-2 text-xs">{busy === "save" ? "Checking…" : "Save key"}</button>
+          {keySet && <button type="button" disabled={!!busy} onClick={() => save("")} className="btn-ghost px-3 py-2 text-xs hover:border-danger hover:text-danger">Remove</button>}
         </form>
+      )}
+      {keySet && (
+        <button type="button" disabled={!!busy} onClick={test} className="btn-ghost mt-2 px-3 py-2 text-xs">{busy === "test" ? "Testing…" : "Test urlscan key"}</button>
       )}
       {msg && <p className={`mt-2 font-mono text-xs ${msg.bad ? "text-danger" : "text-brand"}`}>{msg.text}</p>}
       <p className="mt-2 text-xs text-faint">Get a key from your urlscan.io account under Settings &amp; API. It's stored on the site's server, never in the code, and isn't shown on this page again.</p>

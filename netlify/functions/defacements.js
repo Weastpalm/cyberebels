@@ -17,6 +17,7 @@
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
 //   POST /api/defacements  {action:"urlscan-key", key}             save the urlscan API key ("" clears it)
+//   POST /api/defacements  {action:"urlscan-test"}                 check the saved key against urlscan.io
 //
 // Mirrors come from urlscan.io. With an API key (URLSCAN_API_KEY on Netlify, or saved on the review page), every notify triggers a fresh
 // unlisted scan. Without it, approval uses the newest public urlscan scan of the domain
@@ -125,6 +126,22 @@ async function checkUrlscanKey(key) {
   } catch { return true; }
 }
 function usHeaders() { return usKey ? { "API-Key": usKey } : {}; }
+// End-to-end check of the saved key: quotas, a search, and fetching one scan result (needs a key).
+async function testUrlscanKey() {
+  const out = { key: Boolean(usKey), source: usKeySource };
+  const q = await fetchT(`${US}/user/quotas/`, { headers: usHeaders() }, 8000);
+  out.quotaStatus = q.status;
+  if (q.status === 401 || q.status === 403) return { ...out, accepted: false };
+  const d = q.ok ? await q.json().catch(() => ({})) : {};
+  const L = d.limits || {};
+  const left = (x) => (x?.day ? `${x.day.remaining} of ${x.day.limit}` : null);
+  Object.assign(out, { accepted: true, scope: d.scope || null, search: left(L.search), retrieve: left(L.retrieve), scans: left(L.unlisted || L.public) });
+  const s = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent("page.domain:urlscan.io")}&size=1`, { headers: usHeaders() });
+  out.searchStatus = s.status;
+  const id = s.ok ? ((await s.json().catch(() => ({}))).results || [])[0]?._id : null;
+  if (id) { const r = await fetchT(`${US}/api/v1/result/${id}/`, { headers: usHeaders() }); out.resultStatus = r.status; try { await r.body?.cancel(); } catch {} }
+  return out;
+}
 async function fetchT(url, opts = {}, ms = 9000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
@@ -306,6 +323,11 @@ export default async (req) => {
         const extra = parseExtra(typeof body.extra === "string" || Array.isArray(body.extra) ? body.extra : "");
         await s.setJSON("watch/settings", { ntfy, email, extra });
         return json(200, { ok: true, extra });
+      }
+      if (body.action === "urlscan-test") {
+        if (!usKey) return json(400, { error: "No urlscan key is set. Paste one and press Save key." });
+        try { return json(200, { ok: true, test: await testUrlscanKey() }); }
+        catch (e) { return json(502, { error: `Couldn't reach urlscan.io: ${e.message || e}` }); }
       }
       if (body.action === "urlscan-key") {
         const key = typeof body.key === "string" ? body.key.trim() : "";
