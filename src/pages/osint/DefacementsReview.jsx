@@ -26,13 +26,17 @@ function PendingCard({ p, token, onDone }) {
       <div className="flex flex-wrap items-baseline gap-2">
         <p className="break-all font-mono text-base font-bold text-ink">{defang(p.url)}</p>
         {p.homepage && <span className="chip border-brand/50 text-brand">homepage</span>}
-        {p.auto && <span className="chip border-warn/50 text-warn">auto-detected · {p.auto.source}</span>}
+        {p.auto?.source === "test"
+          ? <span className="chip border-danger/50 text-danger">test hit · not real</span>
+          : p.auto && <span className="chip border-warn/50 text-warn">auto-detected · {p.auto.source}</span>}
         <span className="ml-auto font-mono text-xs text-faint">reported {fmtDate(p.submittedAt)}</span>
       </div>
       {p.auto?.title && <p className="mt-1 break-all font-mono text-xs text-muted">Page title: {p.auto.title}</p>}
       <p className="mt-1 font-mono text-xs text-faint">
         {p.scanId
           ? <>Fresh scan: <a href={`https://urlscan.io/result/${p.scanId}/`} target="_blank" rel="noopener noreferrer" className="link-accent">check it on urlscan.io ↗</a></>
+          : p.auto?.source === "test"
+          ? <>Test hit made from the gov watch panel. It can't be published; press Reject to remove it.</>
           : p.auto?.source === "crawl"
           ? <>The crawler saved a copy of the page; approving publishes it as the mirror. <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">urlscan scans ↗</a></>
           : <>No fresh scan (no urlscan key). <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">Look at existing scans ↗</a></>}
@@ -162,6 +166,10 @@ function WatchPanel({ token, watch, settings, onRan }) {
       onRan();
     }
     if (action === "watch-test") setMsg({ text: "Test alert sent. It should show up within a few seconds." });
+    if (action === "watch-test-hit") {
+      setMsg({ text: `Test hit added to the queue below${r.alerted ? " and an alert was sent" : settings?.ntfy ? " (the alert didn't go through)" : " (save an ntfy topic to get an alert too)"}. Press Reject on it when you're done.` });
+      onRan();
+    }
     if (action === "watch-run") {
       const u = r.run?.urlscan, c = r.run?.crawl, x = r.run?.extra;
       setMsg({ text: `Done: urlscan ${u?.error ? "failed (" + u.error + ")" : `${u?.hits ?? 0} gov hit(s)`}, crawled ${c?.checked ?? 0} sites${x ? `, watch list ${x.checked} checked` : ""}, ${r.run?.added ?? 0} new in the queue.` });
@@ -219,6 +227,7 @@ function WatchPanel({ token, watch, settings, onRan }) {
         <div className="flex items-end gap-2">
           <button disabled={!!busy} className="btn-primary px-3 py-2 text-xs">{busy === "watch-settings" ? "Saving…" : "Save"}</button>
           <button type="button" disabled={!!busy || !settings?.ntfy} onClick={() => act("watch-test")} className="btn-ghost px-3 py-2 text-xs">Test</button>
+          <button type="button" disabled={!!busy} onClick={() => act("watch-test-hit")} className="btn-ghost px-3 py-2 text-xs" title="Put a fake defacement in the review queue">{busy === "watch-test-hit" ? "Adding…" : "Test hit"}</button>
           <button type="button" disabled={!!busy} onClick={() => act("watch-run")} className="btn-ghost px-3 py-2 text-xs">{busy === "watch-run" ? "Running…" : "Run now"}</button>
         </div>
       </form>

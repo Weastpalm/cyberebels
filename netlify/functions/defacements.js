@@ -12,6 +12,7 @@
 //   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
 //   POST /api/defacements  {action:"watch-settings", ntfy, email, extra}  alert settings and custom watch list (extra: sites/URLs, one per line, up to 100) for the gov watch
 //   POST /api/defacements  {action:"watch-test"}                   send a test alert
+//   POST /api/defacements  {action:"watch-test-hit"}               put a fake detection in the review queue (+ alert)
 //   GET  /api/defacements?admin=live                              live progress of the gov watch (admin)
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
@@ -24,7 +25,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { blockedOrigin } from "./_guard.js";
-import { runWatch, sendAlert, parseExtra, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
+import { runWatch, sendAlert, addTestHit, parseExtra, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
 
 export const config = {
   path: "/api/defacements",
@@ -284,6 +285,11 @@ export default async (req) => {
         await s.setJSON("watch/settings", { ntfy, email, extra });
         return json(200, { ok: true, extra });
       }
+      if (body.action === "watch-test-hit") {
+        const r = await addTestHit(s, reviewUrl);
+        if (r.error) return json(409, { error: r.error });
+        return json(200, { ok: true, id: r.entry.id, url: r.entry.url, alerted: r.alerted });
+      }
       if (body.action === "watch-test") {
         const settings = await s.get("watch/settings", { type: "json" });
         if (!settings?.ntfy) return json(400, { error: "Save a topic first." });
@@ -312,6 +318,7 @@ export default async (req) => {
       if (body.action === "approve") {
         const entry = await s.get(`pending/${body.id}`, { type: "json" });
         if (!entry) return json(404, { error: "Not in the review queue." });
+        if (entry.auto?.source === "test") return json(400, { error: "This is a test hit, so it can't be published. Press Reject to remove it." });
         const scan = scanIdFrom(body.scan) || entry.scanId || (await latestScan(entry.domain));
         const own = await s.get(`pdom/${entry.id}`, { type: "text" }); // page copy saved by the gov watch crawl
         let cap = null;

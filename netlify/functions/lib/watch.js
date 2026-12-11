@@ -269,6 +269,28 @@ async function addToQueue(s, hit, submitScan) {
   return entry;
 }
 
+// A fake detection, so the review queue, the "found" list and the alert can be tried out.
+// It goes through the same queue code as a real hit; approving it is refused (see defacements.js).
+export const TEST_HOST = "defacement-test.cyberebels.example";
+export async function addTestHit(s, reviewUrl) {
+  const at = new Date().toISOString();
+  const url = `https://${TEST_HOST}/test-${Date.now().toString(36)}.html`;
+  const title = "Hacked By Cyberebels-Test | TEST TEAM";
+  const html = `<!doctype html><html><head><title>${title}</title></head><body style="background:#000;color:#0f0;font-family:monospace;text-align:center;padding:4em">`
+    + `<h1>Hacked By Cyberebels-Test</h1><p>TEST TEAM</p><p>This is a test hit made from the review page at ${at}. It is not a real defacement.</p></body></html>`;
+  const hit = { url, title, attacker: "Cyberebels-Test", source: "test", html };
+  const entry = await addToQueue(s, hit);
+  if (!entry) return { error: "The review queue is full." };
+  entry.team = "TEST TEAM";
+  await s.setJSON(`pending/${entry.id}`, entry);
+  const state = (await s.get("watch/state", { type: "json" })) || { cursor: 0, recent: [] };
+  state.recent = [{ url, domain: entry.domain, title, attacker: hit.attacker, source: "test", at }, ...(state.recent || [])].slice(0, 25);
+  await s.setJSON("watch/state", state);
+  const settings = await s.get("watch/settings", { type: "json" });
+  const alerted = await sendAlert(settings, [{ ...hit, html: undefined, domain: entry.domain }], reviewUrl);
+  return { entry, alerted };
+}
+
 // Live progress for the review page (blob watch/live), written at most every 1.5 s while
 // a run is going, plus once at the end.
 function liveReporter(s, base) {
