@@ -10,11 +10,19 @@
 //   POST /api/defacements  {action:"approve", id, scan?, force?}   capture mirror + publish
 //   POST /api/defacements  {action:"reject", id}                   drop from the queue
 //   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
-//   POST /api/defacements  {action:"watch-settings", ntfy, email}  alert settings for the gov watch
+//   POST /api/defacements  {action:"watch-settings", ntfy, email, extra}  alert settings and custom watch list (extra: sites/URLs, one per line, up to 100) for the gov watch
 //   POST /api/defacements  {action:"watch-test"}                   send a test alert
+//   POST /api/defacements  {action:"scan-info", id, scan?}         urlscan status of a queue entry's scan + other scans of the site
+//   POST /api/defacements  {action:"rescan", id}                   submit a fresh urlscan scan for a queue entry (needs a key)
+//   POST /api/defacements  {action:"import", text}                 queue defacements pasted as rows/URLs (e.g. from zone-h's archive)
+//   POST /api/defacements  {action:"watch-test-hit"}               put a fake detection in the review queue (+ alert)
+//   GET  /api/defacements?admin=live                              live progress of the gov watch (admin)
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
-// Mirrors come from urlscan.io. With URLSCAN_API_KEY set, every notify triggers a fresh
+//   POST /api/defacements  {action:"urlscan-key", key}             save the urlscan API key ("" clears it)
+//   POST /api/defacements  {action:"urlscan-test"}                 check the saved key against urlscan.io
+//
+// Mirrors come from urlscan.io. With an API key (URLSCAN_API_KEY on Netlify, or saved on the review page), every notify triggers a fresh
 // unlisted scan. Without it, approval uses the newest public urlscan scan of the domain
 // (or a scan UUID / URL the admin pastes in).
 //
@@ -23,7 +31,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { blockedOrigin } from "./_guard.js";
-import { runWatch, sendAlert, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
+import { runWatch, sendAlert, addTestHit, importList, parseExtra, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
 
 export const config = {
   path: "/api/defacements",
@@ -101,50 +109,155 @@ function isAdmin(req) {
 
 // ---------- urlscan ----------
 const US = "https://urlscan.io";
-function usHeaders() { const k = process.env.URLSCAN_API_KEY; return k ? { "API-Key": k } : {}; }
+// The urlscan API key comes from the URLSCAN_API_KEY setting on Netlify or, without one, from
+// the key saved on the review page (blob secrets/urlscan-key, never sent back to the browser).
+const KEY_BLOB = "secrets/urlscan-key";
+export const URLSCAN_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let usKey = process.env.URLSCAN_API_KEY || "";
+let usKeySource = usKey ? "netlify" : "";
+export async function loadUrlscanKey(s) {
+  if (process.env.URLSCAN_API_KEY) { usKey = process.env.URLSCAN_API_KEY; usKeySource = "netlify"; return usKey; }
+  try { usKey = (await s.get(KEY_BLOB, { type: "text" })) || ""; } catch { usKey = ""; }
+  usKeySource = usKey ? "saved" : "";
+  return usKey;
+}
+// 401/403 means urlscan doesn't accept the key; anything else (or a network error) is not held against it.
+async function checkUrlscanKey(key) {
+  try {
+    const r = await fetchT(`${US}/user/quotas/`, { headers: { "API-Key": key } }, 8000);
+    return !(r.status === 401 || r.status === 403);
+  } catch { return true; }
+}
+function usHeaders() { return usKey ? { "API-Key": usKey } : {}; }
+// End-to-end check of the saved key: quotas, a search, and fetching one scan result (needs a key).
+async function testUrlscanKey() {
+  const out = { key: Boolean(usKey), source: usKeySource };
+  const q = await fetchT(`${US}/user/quotas/`, { headers: usHeaders() }, 8000);
+  out.quotaStatus = q.status;
+  if (q.status === 401 || q.status === 403) return { ...out, accepted: false };
+  const d = q.ok ? await q.json().catch(() => ({})) : {};
+  const L = d.limits || {};
+  const left = (x) => (x?.day ? `${x.day.remaining} of ${x.day.limit}` : null);
+  Object.assign(out, { accepted: true, scope: d.scope || null, search: left(L.search), retrieve: left(L.retrieve), scans: left(L.unlisted || L.public) });
+  const s = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent("page.domain:urlscan.io")}&size=1`, { headers: usHeaders() });
+  out.searchStatus = s.status;
+  const id = s.ok ? ((await s.json().catch(() => ({}))).results || [])[0]?._id : null;
+  if (id) { const r = await fetchT(`${US}/api/v1/result/${id}/`, { headers: usHeaders() }); out.resultStatus = r.status; try { await r.body?.cancel(); } catch {} }
+  return out;
+}
 async function fetchT(url, opts = {}, ms = 9000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
 }
-export async function submitScan(url) {
-  if (!process.env.URLSCAN_API_KEY) return null;
+// Returns { uuid } or { error } (urlscan refuses some URLs up front, e.g. DNS errors or blocked domains).
+export async function submitScanDetailed(url) {
+  if (!usKey) return { error: "No urlscan API key is set." };
   try {
     const r = await fetchT(`${US}/api/v1/scan/`, {
       method: "POST",
       headers: { ...usHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify({ url, visibility: "unlisted", tags: ["defacement"] }),
     });
-    if (!r.ok) return null;
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.uuid) return { error: String(d.description || d.message || `urlscan returned ${r.status}`).slice(0, 200) };
+    return { uuid: d.uuid };
+  } catch (e) { return { error: `Couldn't reach urlscan.io: ${e.message || e}` }; }
+}
+export async function submitScan(url) { return (await submitScanDetailed(url)).uuid || null; }
+
+// A scan "failed" when urlscan couldn't load the page: no HTTP status and no data received.
+const scanFailed = (page, stats) => !page?.status || stats?.dataLength === 0;
+// What the review card shows about a scan. state: ok | failed | pending
+export async function scanSummary(uuid) {
+  let page, stats, task, error = null, state;
+  const r = await fetchT(`${US}/api/v1/result/${uuid}/`, { headers: usHeaders() });
+  if (r.ok) {
     const d = await r.json();
-    return d.uuid || null;
-  } catch { return null; }
+    ({ page = {}, stats = {}, task = {} } = d);
+    const first = (d.data?.requests || [])[0];
+    error = first?.response?.failed?.errorText || null;
+  } else if (r.status === 401 || r.status === 403 || r.status === 404) {
+    // No key (or not finished): the public search knows finished scans.
+    const q = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(`task.uuid:${uuid}`)}&size=1`, { headers: usHeaders() });
+    const x = q.ok ? ((await q.json()).results || [])[0] : null;
+    if (!x) return { id: uuid, state: "pending" };
+    ({ page = {}, stats = {}, task = {} } = x);
+  } else throw new Error(`urlscan result returned ${r.status}`);
+  state = scanFailed(page, stats) ? "failed" : "ok";
+  return {
+    id: uuid, state, error: state === "failed" ? (error || "The site didn't answer urlscan (DNS or network problem, or it blocks scanners).") : null,
+    url: page.url || task.url || null, status: page.status || null, title: (page.title || "").slice(0, 200) || null,
+    ip: page.ip || null, country: page.country || null, server: page.server || null, time: task.time || null,
+  };
+}
+// Other urlscan scans of the same site, newest first, so an earlier scan that caught the defacement can be used.
+export async function otherScans(domain, exclude) {
+  const q = `page.domain:"${domain}" OR page.domain:"www.${domain}" OR task.domain:"${domain}"`;
+  const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=12`, { headers: usHeaders() });
+  if (!r.ok) return [];
+  return ((await r.json()).results || []).filter((x) => x._id !== exclude).slice(0, 8).map((x) => ({
+    id: x._id, time: x.task?.time || null, url: x.page?.url || x.task?.url || null,
+    status: x.page?.status || null, title: (x.page?.title || "").slice(0, 120) || null,
+    failed: scanFailed(x.page, x.stats),
+    defaced: /h[a4]ck[e3]d|d[e3]f[a4]c[e3]d|pwn[e3]d|0wn[e3]d/i.test(x.page?.title || ""),
+  }));
 }
 async function latestScan(domain) {
   try {
     const q = `page.domain:"${domain}" OR page.domain:"www.${domain}"`;
-    const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=1`, { headers: usHeaders() });
+    const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=20`, { headers: usHeaders() });
     if (!r.ok) return null;
-    const d = await r.json();
-    return (d.results && d.results[0] && d.results[0]._id) || null;
+    const res = (await r.json()).results || [];
+    // Prefer the newest scan that shows the defacement over a later one of the cleaned-up site.
+    const hit = res.find((x) => /h[a4]ck[e3]d|d[e3]f[a4]c[e3]d|pwn[e3]d|0wn[e3]d/i.test(x.page?.title || ""));
+    return (hit || res[0])?._id || null;
   } catch { return null; }
 }
 export function scanIdFrom(raw) {
   const m = String(raw || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   return m ? m[0].toLowerCase() : null;
 }
+async function fetchShot(url) {
+  try {
+    const s = await fetchT(url, { headers: usHeaders() }, 12000);
+    if (s.ok) { const b = await s.arrayBuffer(); if (b.byteLength > 0 && b.byteLength <= MAX_SHOT) return b; }
+  } catch {}
+  return null;
+}
+// urlscan's result and DOM endpoints need an API key (they answer 401/403 without one),
+// but its search API and screenshots are public. This rebuilds the capture from those.
+async function captureFromSearch(uuid) {
+  const q = `task.uuid:${uuid}`;
+  const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=1`, { headers: usHeaders() });
+  if (!r.ok) throw new Error(`urlscan search returned ${r.status}`);
+  const x = ((await r.json()).results || [])[0];
+  if (!x) return null;
+  const page = x.page || {}, task = x.task || {};
+  if (scanFailed(page, x.stats)) return { failed: true };
+  return {
+    scannedAt: task.time || null,
+    ip: page.ip || null,
+    country: page.country || null,
+    server: page.server || null,
+    network: page.asnname || null,
+    title: (page.title || "").slice(0, 200) || null,
+    finalUrl: page.url || null,
+    shot: await fetchShot(x.screenshot || `${US}/screenshots/${uuid}.png`),
+    dom: null,
+  };
+}
 // Fetch the urlscan result plus screenshot + DOM. Returns null while the scan is still running.
 async function capture(uuid) {
   const r = await fetchT(`${US}/api/v1/result/${uuid}/`, { headers: usHeaders() });
   if (r.status === 404) return null;
+  if (r.status === 401 || r.status === 403) return captureFromSearch(uuid);
   if (!r.ok) throw new Error(`urlscan result returned ${r.status}`);
   const d = await r.json();
   const page = d.page || {};
   const task = d.task || {};
-  let shot = null, dom = null;
-  try {
-    const s = await fetchT(task.screenshotURL || `${US}/screenshots/${uuid}.png`, { headers: usHeaders() }, 12000);
-    if (s.ok) { const b = await s.arrayBuffer(); if (b.byteLength > 0 && b.byteLength <= MAX_SHOT) shot = b; }
-  } catch {}
+  if (scanFailed(page, d.stats)) return { failed: true };
+  const shot = await fetchShot(task.screenshotURL || `${US}/screenshots/${uuid}.png`);
+  let dom = null;
   try {
     const h = await fetchT(task.domURL || `${US}/dom/${uuid}/`, { headers: usHeaders() }, 12000);
     if (h.ok) { const t = await h.text(); if (t && t.length <= MAX_DOM) dom = t; }
@@ -189,6 +302,7 @@ export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers() });
   if (blockedOrigin({ headers: Object.fromEntries(req.headers) })) return json(403, { error: "Forbidden origin." });
   const s = store();
+  await loadUrlscanKey(s);
   const q = new URL(req.url).searchParams;
 
   try {
@@ -216,13 +330,18 @@ export default async (req) => {
         return new Response(png, { status: 200, headers: headers({ "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=604800, immutable" }) });
       }
 
+      if (q.get("admin") === "live") {
+        if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
+        const [live, st] = await Promise.all([s.get("watch/live", { type: "json" }), s.get("watch/state", { type: "json" })]);
+        return json(200, { live: live || null, cursor: st?.cursor || 0, hostCount: st?.hostCount || st?.listSize || 0, passes: st?.passes || 0 }, { "Cache-Control": "no-store" });
+      }
       if (q.get("admin") === "pending") {
         if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
         const { blobs } = await s.list({ prefix: "pending/" });
         const items = (await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))).filter(Boolean);
         items.sort((a, b) => (b.submittedAt || "").localeCompare(a.submittedAt || ""));
         const [watch, watchSettings] = await Promise.all([s.get("watch/state", { type: "json" }), s.get("watch/settings", { type: "json" })]);
-        return json(200, { items, urlscanKey: Boolean(process.env.URLSCAN_API_KEY), watch: watch || null, watchSettings: watchSettings || {} });
+        return json(200, { items, urlscanKey: Boolean(usKey), urlscanKeySource: usKeySource, watch: watch || null, watchSettings: watchSettings || {} });
       }
 
       const items = await readIndex(s);
@@ -246,8 +365,52 @@ export default async (req) => {
         if (ntfy && !TOPIC_RE.test(ntfy)) return json(400, { error: "The topic must be 12 to 64 letters, numbers, - or _." });
         if (email && !EMAIL_RE.test(email)) return json(400, { error: "That email address doesn't look right." });
         if (email && !ntfy) return json(400, { error: "Email alerts are sent through ntfy, so a topic is needed too." });
-        await s.setJSON("watch/settings", { ntfy, email });
-        return json(200, { ok: true });
+        const extra = parseExtra(typeof body.extra === "string" || Array.isArray(body.extra) ? body.extra : "");
+        await s.setJSON("watch/settings", { ntfy, email, extra });
+        return json(200, { ok: true, extra });
+      }
+      if (body.action === "urlscan-test") {
+        if (!usKey) return json(400, { error: "No urlscan key is set. Paste one and press Save key." });
+        try { return json(200, { ok: true, test: await testUrlscanKey() }); }
+        catch (e) { return json(502, { error: `Couldn't reach urlscan.io: ${e.message || e}` }); }
+      }
+      if (body.action === "urlscan-key") {
+        const key = typeof body.key === "string" ? body.key.trim() : "";
+        if (!key) { await s.delete(KEY_BLOB); await loadUrlscanKey(s); return json(200, { ok: true, urlscanKey: Boolean(usKey), urlscanKeySource: usKeySource }); }
+        if (!URLSCAN_KEY_RE.test(key)) return json(400, { error: "A urlscan API key looks like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx." });
+        if (!(await checkUrlscanKey(key))) return json(400, { error: "urlscan.io didn't accept that key." });
+        await s.set(KEY_BLOB, key);
+        await loadUrlscanKey(s);
+        return json(200, { ok: true, urlscanKey: true, urlscanKeySource: usKeySource });
+      }
+      if (body.action === "scan-info") {
+        const entry = okId(body.id) ? await s.get(`pending/${body.id}`, { type: "json" }) : null;
+        if (!entry) return json(404, { error: "Not in the review queue." });
+        const scan = scanIdFrom(body.scan) || entry.scanId;
+        try {
+          const [summary, others] = await Promise.all([scan ? scanSummary(scan) : null, otherScans(entry.domain, scan)]);
+          return json(200, { ok: true, scan: summary, others, scanError: entry.scanError || null, keySet: Boolean(usKey) });
+        } catch (e) { return json(502, { error: String(e.message || e) }); }
+      }
+      if (body.action === "rescan") {
+        const entry = okId(body.id) ? await s.get(`pending/${body.id}`, { type: "json" }) : null;
+        if (!entry) return json(404, { error: "Not in the review queue." });
+        const sc = await submitScanDetailed(entry.url);
+        if (sc.error) { entry.scanError = sc.error; await s.setJSON(`pending/${entry.id}`, entry); return json(400, { error: `urlscan refused the scan: ${sc.error}` }); }
+        entry.scanId = sc.uuid; delete entry.scanError;
+        await s.setJSON(`pending/${entry.id}`, entry);
+        return json(200, { ok: true, scanId: sc.uuid });
+      }
+      if (body.action === "import") {
+        if (typeof body.text !== "string" || !body.text.trim()) return json(400, { error: "Paste some rows or URLs first." });
+        if (body.text.length > 100000) return json(400, { error: "That's too long. Paste at most a few hundred rows at a time." });
+        const r = await importList(s, body.text, { submitScan, budgetMs: 7000 });
+        return json(200, { ok: true, ...r });
+      }
+      if (body.action === "watch-test-hit") {
+        const r = await addTestHit(s, reviewUrl);
+        if (r.error) return json(409, { error: r.error });
+        return json(200, { ok: true, id: r.entry.id, url: r.entry.url, alerted: r.alerted });
       }
       if (body.action === "watch-test") {
         const settings = await s.get("watch/settings", { type: "json" });
@@ -256,7 +419,7 @@ export default async (req) => {
         return ok ? json(200, { ok: true }) : json(502, { error: "ntfy.sh didn't accept the alert. Try again in a minute." });
       }
       if (body.action === "watch-run") {
-        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl });
+        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl, trigger: "run now", urlscanKey: usKey });
         return json(200, { ok: true, run });
       }
 
@@ -277,12 +440,20 @@ export default async (req) => {
       if (body.action === "approve") {
         const entry = await s.get(`pending/${body.id}`, { type: "json" });
         if (!entry) return json(404, { error: "Not in the review queue." });
-        const scan = scanIdFrom(body.scan) || entry.scanId || (await latestScan(entry.domain));
+        if (entry.auto?.source === "test") return json(400, { error: "This is a test hit, so it can't be published. Press Reject to remove it." });
+        // zone-h / imported reports name an exact URL that's usually gone by now, so a scan of
+        // some other page of the domain would be the wrong picture: only use one that was pasted or taken at the time.
+        const reported = entry.auto?.source === "zone-h" || entry.auto?.source === "import";
+        const scan = scanIdFrom(body.scan) || entry.scanId || (reported ? null : await latestScan(entry.domain));
         const own = await s.get(`pdom/${entry.id}`, { type: "text" }); // page copy saved by the gov watch crawl
         let cap = null;
         if (scan) {
           try { cap = await capture(scan); } catch (e) { if (!body.force) return json(502, { error: String(e.message || e) }); }
           if (!cap && !body.force) return json(202, { error: "The urlscan.io capture isn't finished yet. Try again in a minute.", scan });
+          if (cap?.failed) {
+            if (!body.force && !own) return json(409, { error: "That urlscan scan couldn't load the page, so it has nothing to mirror. Use an earlier scan from the list, press Rescan, or Publish without mirror.", scan });
+            cap = null;
+          }
         } else if (!body.force && !own) {
           return json(404, { error: "No urlscan.io capture found for this domain. Paste a scan link, or publish without a mirror." });
         }
@@ -292,7 +463,7 @@ export default async (req) => {
           team: cleanName(body.team, false) ?? entry.team,
           reason: REASONS.includes(body.reason) ? body.reason : entry.reason,
           submittedAt: entry.submittedAt, approvedAt: new Date().toISOString(),
-          scanId: scan || null, scannedAt: cap?.scannedAt || null,
+          scanId: cap ? scan : null, scannedAt: cap?.scannedAt || null, ref: entry.auto?.ref || null,
           ip: cap?.ip || null, country: cap?.country || null, server: cap?.server || null,
           network: cap?.network || null, title: cap?.title || entry.auto?.title || null,
           mirror: { shot: Boolean(cap?.shot), dom: Boolean(cap?.dom || own) },
@@ -327,8 +498,9 @@ export default async (req) => {
     const entry = {
       id: newId(), ...u, attacker, team, reason,
       submittedAt: new Date().toISOString(),
-      scanId: await submitScan(u.url),
     };
+    if (usKey) { const sc = await submitScanDetailed(u.url); entry.scanId = sc.uuid || null; if (sc.error) entry.scanError = sc.error; }
+    else entry.scanId = null;
     await s.setJSON(`pending/${entry.id}`, entry);
     return json(200, { ok: true, id: entry.id });
   } catch (e) {
