@@ -16,19 +16,26 @@
 //
 // Blobs (store "defacements"): watch/live (progress of the current run), watch/state, watch/domains, watch/subs, watch/seen, watch/settings,
 // watch/budget/<day>, pending/<id> (queue entries), pdom/<id> (crawled page copy).
-// This file has no imports so it can be tested with plain node.
+// This file only imports Node built-ins, so it can be tested with plain node.
+
+// Hostname lookups for fetch() run on libuv's thread pool (4 threads by default), which
+// starves a crawl with many parallel requests. Raise it before the pool starts, and look
+// names up with c-ares (no thread pool) first so names that don't exist are skipped at once.
+if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "64";
+import { Resolver } from "node:dns/promises";
 
 export const DOTGOV_CSV = "https://raw.githubusercontent.com/cisagov/dotgov-data/main/current-full.csv";
 const US = "https://urlscan.io";
 const UA = "Mozilla/5.0 (compatible; CyberebelsDefacementWatch/1.0; +https://cyberebels.com/osint/defacements)";
 const CHUNK = 2000;           // most sites per run; the run stops at its time budget and resumes there next time
-const CONCURRENCY = 100;
+const CONCURRENCY = 200;
 const SUB_PER_RUN = 40;       // .gov domains whose subdomains are looked up per run (crt.sh)
 const SUB_CONCURRENCY = 8;    // parallel crt.sh lookups (it rate-limits bursts)
 const SUB_MAX = 40;           // subdomains kept per .gov domain
 const SUB_REFRESH_DAYS = 30;  // look a domain up again after this long
 const MAX_EXTRA = 100;        // sites on the custom watch list
-const PAGE_TIMEOUT = 6000;
+const PAGE_TIMEOUT = 5000;
+const DNS_TIMEOUT = 2500;
 const MAX_READ = 160 * 1024;  // bytes read per homepage
 const DAILY_CAP = 60;         // new detections per day (keeps a false-positive storm small)
 const SEEN_DAYS = 45;
@@ -154,24 +161,38 @@ export async function urlscanSource(key = process.env.URLSCAN_API_KEY) {
   return { results: (d.results || []).length, hits };
 }
 
-async function checkUrl(url, source) {
+// Does the name exist? false only when DNS says it doesn't (NXDOMAIN / no address);
+// a slow or failing resolver gives true so the host is still tried.
+const resolver = new Resolver({ timeout: DNS_TIMEOUT, tries: 1 });
+export async function hostExists(host) {
+  try { await resolver.resolve4(host); return true; } catch (e) {
+    if (e.code !== "ENOTFOUND" && e.code !== "ENODATA") return true;
+  }
+  try { await resolver.resolve6(host); return true; } catch (e) { return !(e.code === "ENOTFOUND" || e.code === "ENODATA"); }
+}
+
+// stop: optional AbortSignal that ends every request of the run at its deadline.
+async function checkUrl(url, source, stop) {
   // One timer covers the request and the body read, so a slow server can't stall the run.
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), PAGE_TIMEOUT);
+  const signal = stop ? AbortSignal.any([ctrl.signal, stop]) : ctrl.signal;
   try {
-    const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html,*/*;q=0.5" }, redirect: "follow", signal: ctrl.signal });
+    const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html,*/*;q=0.5" }, redirect: "follow", signal });
     const type = r.headers.get("content-type") || "";
     // A non-OK status still counts as reachable: the host answered.
     if (!r.ok || (type && !/html|text\/plain/i.test(type))) { try { await r.body?.cancel(); } catch {} return { ok: true, status: r.status }; }
     const html = await readCapped(r, MAX_READ);
     const hit = detect(html);
     return { ok: true, status: r.status, hit: hit && { url: r.url || url, ...hit, source, html } };
-  } catch { return { ok: false }; } finally { clearTimeout(t); }
+  } catch { return { ok: false, timedOut: ctrl.signal.aborted || Boolean(stop?.aborted) }; } finally { clearTimeout(t); }
 }
-// Try https first; many small government servers only answer on plain http.
-export async function checkHost(host, source = "crawl") {
-  const r = await checkUrl(`https://${host}/`, source);
-  if (r.ok) return r;
-  return checkUrl(`http://${host}/`, source);
+// Try https first; many small government servers only answer on plain http. A host that
+// refuses or breaks the https connection is retried on http; one that never answers isn't
+// (that would cost a second full timeout).
+export async function checkHost(host, source = "crawl", stop) {
+  const r = await checkUrl(`https://${host}/`, source, stop);
+  if (r.ok || r.timedOut || stop?.aborted) return r;
+  return checkUrl(`http://${host}/`, source, stop);
 }
 const SKIP_SUB = /^(mail|smtp|mx\d*|autodiscover|lyncdiscover|sip|enterpriseenrollment|enterpriseregistration|_dmarc|selector\d*|webmail|owa|exchange|vpn|remote|adfs|sts)\./i;
 // Pull hostnames out of crt.sh JSON text. Works on a truncated response too.
@@ -366,16 +387,22 @@ export async function runWatch(s, opts = {}) {
     if (hosts.length) {
       const start = (state.cursor || 0) % hosts.length;
       const slice = hosts.slice(start, start + CHUNK);
-      let ok = 0, n = 0; const crawlHits = [];
+      let ok = 0, n = 0, noDns = 0; const crawlHits = [];
       rep.update({ phase: "crawl", total: slice.length, done: 0, start, hostCount: hosts.length });
+      // Every request still open at the deadline is cut off, so the run ends on time
+      // (Netlify stops a scheduled function at 30 s, and then nothing would be saved).
+      const stopCtrl = new AbortController();
+      const stopTimer = setTimeout(() => stopCtrl.abort(), Math.max(0, deadline - 2000 - Date.now()));
       const done = await pool(slice, CONCURRENCY, async (h) => {
         rep.update({ host: h });
-        const r = await checkHost(h); if (r.ok) ok++; if (r.hit) crawlHits.push(r.hit);
+        if (!(await hostExists(h))) noDns++;
+        else { const r = await checkHost(h, "crawl", stopCtrl.signal); if (r.ok) ok++; if (r.hit) crawlHits.push(r.hit); }
         rep.update({ done: ++n, hits: crawlHits.length });
       }, deadline - 2500);
+      clearTimeout(stopTimer);
       state.cursor = (start + done) % hosts.length;
       if (state.cursor < start || start + done >= hosts.length) state.passes = (state.passes || 0) + 1;
-      run.crawl = { checked: done, reachable: ok, hits: crawlHits.length, from: slice[0], to: slice[done - 1] };
+      run.crawl = { checked: done, reachable: ok, noDns, hits: crawlHits.length, from: slice[0], to: slice[done - 1] };
       found.push(...crawlHits);
     }
     const disc = await discovery;
