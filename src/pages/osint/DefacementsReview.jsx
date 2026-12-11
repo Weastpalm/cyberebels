@@ -59,40 +59,48 @@ function randomTopic() {
 }
 
 function WatchPanel({ token, watch, settings, onRan }) {
-  const [f, setF] = useState({ ntfy: settings?.ntfy || "", email: settings?.email || "" });
+  const extraText = (settings?.extra || []).join("\n");
+  const [f, setF] = useState({ ntfy: settings?.ntfy || "", email: settings?.email || "", extra: extraText });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState("");
-  useEffect(() => { setF({ ntfy: settings?.ntfy || "", email: settings?.email || "" }); }, [settings?.ntfy, settings?.email]);
+  useEffect(() => { setF({ ntfy: settings?.ntfy || "", email: settings?.email || "", extra: extraText }); }, [settings?.ntfy, settings?.email, extraText]);
 
   async function act(action, extra = {}) {
     setBusy(action); setMsg(null);
     const r = await adminAction(token, { action, ...extra });
     setBusy("");
     if (!r.ok) return setMsg({ bad: true, text: r.error || "Failed." });
-    if (action === "watch-settings") setMsg({ text: "Saved." });
+    if (action === "watch-settings") {
+      setMsg({ text: `Saved. ${r.extra?.length ?? 0} site(s) on the watch list.` });
+      onRan();
+    }
     if (action === "watch-test") setMsg({ text: "Test alert sent. It should show up within a few seconds." });
     if (action === "watch-run") {
-      const u = r.run?.urlscan, c = r.run?.crawl;
-      setMsg({ text: `Done: urlscan ${u?.error ? "failed (" + u.error + ")" : `${u?.hits ?? 0} gov hit(s)`}, crawled ${c?.checked ?? 0} homepages, ${r.run?.added ?? 0} new in the queue.` });
+      const u = r.run?.urlscan, c = r.run?.crawl, x = r.run?.extra;
+      setMsg({ text: `Done: urlscan ${u?.error ? "failed (" + u.error + ")" : `${u?.hits ?? 0} gov hit(s)`}, crawled ${c?.checked ?? 0} sites${x ? `, watch list ${x.checked} checked` : ""}, ${r.run?.added ?? 0} new in the queue.` });
       onRan();
     }
   }
 
   const last = watch?.lastRun;
-  const pct = watch?.listSize ? Math.round(((watch.cursor || 0) / watch.listSize) * 100) : 0;
+  const rotation = watch?.hostCount || watch?.listSize || 0;
+  const pct = rotation ? Math.round(((watch.cursor || 0) / rotation) * 100) : 0;
   return (
     <div className="panel mt-6 p-5">
       <p className="mono-label">// gov watch</p>
       <p className="mt-2 text-sm text-muted">
         Every 4 hours the site checks urlscan.io for government pages titled like a defacement
-        ("Hacked by …") and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~15,000"} US
-        .gov homepages in CISA's list, so every homepage is checked about once a week. Hits land in this queue and send an alert.
+        ("Hacked by …") and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~17,000"} US
+        .gov domains in CISA's list plus their subdomains from certificate logs (https, falling back to http), picking up
+        where the last run stopped. Sites on the watch list below are checked every run. Hits land in this queue and send an alert.
       </p>
       <div className="mt-3 grid gap-1 font-mono text-xs text-faint">
         {last ? <>
           <span>Last run {fmtDate(last.at)} · {last.added} new · urlscan {last.urlscan?.error ? `error: ${last.urlscan.error}` : `${last.urlscan?.hits ?? 0} gov hit(s) in ${last.urlscan?.results ?? 0} results`}</span>
-          {last.crawl && <span>Crawl: {last.crawl.checked} homepages ({last.crawl.reachable} answered), {last.crawl.hits} hit(s) · list position {pct}% · full passes {watch.passes || 0}</span>}
-        </> : <span>Hasn't run yet. It starts on the live site within 4 hours of deploying, or press Run now.</span>}
+          {last.crawl && <span>Crawl: {last.crawl.checked} sites ({last.crawl.reachable} answered), {last.crawl.hits} hit(s) · {rotation.toLocaleString()} hosts in rotation · position {pct}% · full passes {watch.passes || 0}</span>}
+          {watch.subsLookedUp > 0 && <span>Subdomains looked up for {watch.subsLookedUp.toLocaleString()} of {(watch.listSize || 0).toLocaleString()} .gov domains so far</span>}
+          {last.extra && <span>Watch list: {last.extra.checked} checked, {last.extra.hits} hit(s)</span>}
+        </> : <span>Hasn't run yet. It runs on the live site every 4 hours (00:00, 04:00, 08:00… UTC), or press Run now.</span>}
       </div>
       {watch?.recent?.length > 0 && (
         <div className="mt-3 divide-y divide-line/60 border-t border-line/60 font-mono text-xs">
@@ -115,6 +123,10 @@ function WatchPanel({ token, watch, settings, onRan }) {
         <label>
           <span className="mono-label">Email (optional)</span>
           <input type="email" className="field mt-1 py-2" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@example.com" />
+        </label>
+        <label className="sm:col-span-3">
+          <span className="mono-label">Watch list: extra sites to check every run (one per line, up to 100)</span>
+          <textarea className="field mt-1 h-24 py-2 font-mono text-xs" value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })} placeholder={"apps.agency.example.gov\nhttp://www.example.gov/index.html"} />
         </label>
         <div className="flex items-end gap-2">
           <button disabled={!!busy} className="btn-primary px-3 py-2 text-xs">{busy === "watch-settings" ? "Saving…" : "Save"}</button>
@@ -145,7 +157,7 @@ export default function DefacementsReview() {
 
   async function load(t = token) {
     if (!t) return;
-    setPending({ status: "loading", items: [] });
+    setPending((p) => (p.status === "done" ? p : { status: "loading", items: [] }));
     const r = await adminPending(t);
     if (r.error) {
       setPending({ status: "error", error: r.error, items: [] });

@@ -1,25 +1,33 @@
 // Gov defacement watch: finds defaced government sites and puts them in the
 // Defacement Archive review queue, then sends a push/email alert.
 //
-// Two sources, run by netlify/functions/deface-watch.js every 4 hours:
+// Three sources, run by netlify/functions/deface-watch.js every 4 hours:
 //  1. urlscan.io search: recent scans (by anyone) of government pages whose title reads
 //     like a defacement ("Hacked by …"). Catches defaced sub-pages too, as long as
 //     somebody has scanned them.
-//  2. Crawl: the homepage of every US .gov domain in CISA's public list
-//     (github.com/cisagov/dotgov-data), a slice per run, so the whole list is
-//     checked about once a week. A crawl can only see homepages: a defacement
-//     dropped on a hidden path (like /b0yz.html) is only found through source 1
-//     or a report sent in through the notify form.
+//  2. Crawl: the front page of every US .gov domain in CISA's public list
+//     (github.com/cisagov/dotgov-data) plus their subdomains found in
+//     certificate-transparency logs (crt.sh), https first with a plain-http
+//     fallback. Each run checks as many hosts as fit in its time budget and the
+//     next run resumes where it stopped. A crawl only sees front pages: a
+//     defacement dropped on a hidden path (like /b0yz.html) is only found through
+//     source 1, source 3 or a report sent in through the notify form.
+//  3. Custom watch list (watch/settings.extra): sites or exact URLs checked every run.
 //
-// Blobs (store "defacements"): watch/state, watch/domains, watch/seen, watch/settings,
+// Blobs (store "defacements"): watch/state, watch/domains, watch/subs, watch/seen, watch/settings,
 // watch/budget/<day>, pending/<id> (queue entries), pdom/<id> (crawled page copy).
 // This file has no imports so it can be tested with plain node.
 
 export const DOTGOV_CSV = "https://raw.githubusercontent.com/cisagov/dotgov-data/main/current-full.csv";
 const US = "https://urlscan.io";
 const UA = "Mozilla/5.0 (compatible; CyberebelsDefacementWatch/1.0; +https://cyberebels.com/osint/defacements)";
-const CHUNK = 450;            // homepages per run (the 24 s budget stops it early if needed)
-const CONCURRENCY = 60;
+const CHUNK = 2000;           // most sites per run; the run stops at its time budget and resumes there next time
+const CONCURRENCY = 100;
+const SUB_PER_RUN = 40;       // .gov domains whose subdomains are looked up per run (crt.sh)
+const SUB_CONCURRENCY = 8;    // parallel crt.sh lookups (it rate-limits bursts)
+const SUB_MAX = 40;           // subdomains kept per .gov domain
+const SUB_REFRESH_DAYS = 30;  // look a domain up again after this long
+const MAX_EXTRA = 100;        // sites on the custom watch list
 const PAGE_TIMEOUT = 6000;
 const MAX_READ = 160 * 1024;  // bytes read per homepage
 const DAILY_CAP = 60;         // new detections per day (keeps a false-positive storm small)
@@ -146,17 +154,59 @@ export async function urlscanSource() {
   return { results: (d.results || []).length, hits };
 }
 
-async function checkHomepage(domain) {
+async function checkUrl(url, source) {
   // One timer covers the request and the body read, so a slow server can't stall the run.
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), PAGE_TIMEOUT);
   try {
-    const r = await fetch(`https://${domain}/`, { headers: { "User-Agent": UA, Accept: "text/html,*/*;q=0.5" }, redirect: "follow", signal: ctrl.signal });
+    const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html,*/*;q=0.5" }, redirect: "follow", signal: ctrl.signal });
     const type = r.headers.get("content-type") || "";
-    if (!r.ok || (type && !/html|text\/plain/i.test(type))) { try { await r.body?.cancel(); } catch {} return { ok: r.ok }; }
+    // A non-OK status still counts as reachable: the host answered.
+    if (!r.ok || (type && !/html|text\/plain/i.test(type))) { try { await r.body?.cancel(); } catch {} return { ok: true, status: r.status }; }
     const html = await readCapped(r, MAX_READ);
     const hit = detect(html);
-    return { ok: true, hit: hit && { url: r.url || `https://${domain}/`, ...hit, source: "crawl", html } };
+    return { ok: true, status: r.status, hit: hit && { url: r.url || url, ...hit, source, html } };
   } catch { return { ok: false }; } finally { clearTimeout(t); }
+}
+// Try https first; many small government servers only answer on plain http.
+export async function checkHost(host, source = "crawl") {
+  const r = await checkUrl(`https://${host}/`, source);
+  if (r.ok) return r;
+  return checkUrl(`http://${host}/`, source);
+}
+const SKIP_SUB = /^(mail|smtp|mx\d*|autodiscover|lyncdiscover|sip|enterpriseenrollment|enterpriseregistration|_dmarc|selector\d*|webmail|owa|exchange|vpn|remote|adfs|sts)\./i;
+// Pull hostnames out of crt.sh JSON text. Works on a truncated response too.
+export function parseCrtNames(text, domain) {
+  const out = new Set();
+  const re = /"(?:name_value|common_name)"\s*:\s*"([^"]+)"/g;
+  let m;
+  while ((m = re.exec(text))) {
+    for (let h of m[1].split(/\\n|\n/)) {
+      h = h.trim().toLowerCase().replace(/^\*\./, "").replace(/\.$/, "");
+      if (!h || h === domain || h === "www." + domain || !h.endsWith("." + domain)) continue;
+      if (!/^[a-z0-9.-]+$/.test(h) || SKIP_SUB.test(h)) continue;
+      out.add(h);
+    }
+  }
+  return [...out].sort((a, b) => a.split(".").length - b.split(".").length || a.localeCompare(b)).slice(0, SUB_MAX);
+}
+export async function findSubdomains(domain, ms = 14000) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(`https://crt.sh/?q=${encodeURIComponent("%." + domain)}&output=json`, { headers: { "User-Agent": UA }, signal: ctrl.signal });
+    if (!r.ok) throw new Error(`crt.sh ${r.status}`);
+    return parseCrtNames(await readCapped(r, 1.5 * 1024 * 1024), domain);
+  } finally { clearTimeout(t); }
+}
+// Custom watch list: one site or URL per line. Bare hostnames become http://host/.
+export function parseExtra(raw) {
+  const lines = (Array.isArray(raw) ? raw : String(raw || "").split(/[\r\n,]+/)).map((x) => String(x).trim()).filter(Boolean);
+  const out = [];
+  for (const l of lines) {
+    const u = normUrl(/^https?:\/\//i.test(l) ? l : `http://${l}`);
+    if (u && !out.includes(u.url)) out.push(u.url);
+    if (out.length >= MAX_EXTRA) break;
+  }
+  return out;
 }
 
 // ---------- notifications (ntfy.sh: phone/desktop push, optional email) ----------
@@ -234,24 +284,48 @@ export async function runWatch(s, opts = {}) {
     found.push(...u.hits);
   } catch (e) { run.urlscan = { error: String(e.message || e) }; }
 
+  const settings = (await s.get("watch/settings", { type: "json" })) || {};
+  const extra = parseExtra(settings.extra);
+  if (extra.length && Date.now() < deadline - 4000) {
+    const extraHits = []; let ok = 0;
+    await pool(extra, 20, async (url) => { const r = await checkUrl(url, "watch list"); if (r.ok) ok++; if (r.hit) extraHits.push(r.hit); }, deadline - 3000);
+    run.extra = { checked: extra.length, reachable: ok, hits: extraHits.length };
+    found.push(...extraHits);
+  }
+
   if (opts.crawl !== false && Date.now() < deadline - 4000) {
     const list = await loadDomains(s, state);
+    const subs = (await s.get("watch/subs", { type: "json" })) || {};
+    let discovery = Promise.resolve(null);
+    if (list.length && opts.discover !== false) {
+      const now = Date.now(); const todo = [];
+      let c = (state.subCursor || 0) % list.length;
+      for (let n = 0; n < list.length && todo.length < SUB_PER_RUN; n++, c = (c + 1) % list.length) {
+        const d = list[c]; const rec = subs[d];
+        if (!rec || now - Date.parse(rec.at) > SUB_REFRESH_DAYS * 864e5) todo.push(d);
+      }
+      state.subCursor = c;
+      let okSubs = 0;
+      discovery = pool(todo, SUB_CONCURRENCY, async (d) => {
+        try { subs[d] = { at: new Date().toISOString(), hosts: await findSubdomains(d, Math.min(14000, Math.max(1000, deadline - 3000 - Date.now()))) }; okSubs++; } catch {}
+      }, deadline - 4000).then((n) => ({ tried: n, ok: okSubs }));
+    }
+    const hosts = [...list];
+    for (const d of list) if (subs[d]?.hosts?.length) hosts.push(...subs[d].hosts);
     state.listSize = list.length;
-    if (list.length) {
-      const start = (state.cursor || 0) % list.length;
-      const slice = list.slice(start, start + CHUNK);
-      let ok = 0;
-      const crawlHits = [];
-      const done = await pool(slice, CONCURRENCY, async (d) => {
-        const r = await checkHomepage(d);
-        if (r.ok) ok++;
-        if (r.hit) crawlHits.push(r.hit);
-      }, deadline - 2500);
-      state.cursor = (start + done) % list.length;
-      if (state.cursor < start || start + done >= list.length) state.passes = (state.passes || 0) + 1;
+    state.hostCount = hosts.length;
+    if (hosts.length) {
+      const start = (state.cursor || 0) % hosts.length;
+      const slice = hosts.slice(start, start + CHUNK);
+      let ok = 0; const crawlHits = [];
+      const done = await pool(slice, CONCURRENCY, async (h) => { const r = await checkHost(h); if (r.ok) ok++; if (r.hit) crawlHits.push(r.hit); }, deadline - 2500);
+      state.cursor = (start + done) % hosts.length;
+      if (state.cursor < start || start + done >= hosts.length) state.passes = (state.passes || 0) + 1;
       run.crawl = { checked: done, reachable: ok, hits: crawlHits.length, from: slice[0], to: slice[done - 1] };
       found.push(...crawlHits);
     }
+    const disc = await discovery;
+    if (disc) { run.subdomains = disc; await s.setJSON("watch/subs", subs); state.subsLookedUp = Object.keys(subs).length; }
   }
 
   // New detections only, within today's cap.
@@ -274,7 +348,6 @@ export async function runWatch(s, opts = {}) {
   for (const k of Object.keys(seen)) if (Date.parse(seen[k]) < cutoff) delete seen[k];
 
   if (fresh.length) {
-    const settings = await s.get("watch/settings", { type: "json" });
     run.alerted = await sendAlert(settings, fresh, opts.reviewUrl || "https://cyberebels.com/osint/defacements/review");
   }
   state.lastRun = run;
