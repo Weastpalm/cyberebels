@@ -84,15 +84,15 @@ function WatchPanel({ token, watch, settings, onRan }) {
     <div className="panel mt-6 p-5">
       <p className="mono-label">// gov watch</p>
       <p className="mt-2 text-sm text-muted">
-        Every 15 minutes the site checks urlscan.io for government pages titled like a defacement
+        Every 4 hours the site checks urlscan.io for government pages titled like a defacement
         ("Hacked by …") and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~15,000"} US
-        .gov homepages in CISA's list, so every homepage is checked about once a day. Hits land in this queue and send an alert.
+        .gov homepages in CISA's list, so every homepage is checked about once a week. Hits land in this queue and send an alert.
       </p>
       <div className="mt-3 grid gap-1 font-mono text-xs text-faint">
         {last ? <>
           <span>Last run {fmtDate(last.at)} · {last.added} new · urlscan {last.urlscan?.error ? `error: ${last.urlscan.error}` : `${last.urlscan?.hits ?? 0} gov hit(s) in ${last.urlscan?.results ?? 0} results`}</span>
           {last.crawl && <span>Crawl: {last.crawl.checked} homepages ({last.crawl.reachable} answered), {last.crawl.hits} hit(s) · list position {pct}% · full passes {watch.passes || 0}</span>}
-        </> : <span>Hasn't run yet. It starts on the live site within 15 minutes of deploying, or press Run now.</span>}
+        </> : <span>Hasn't run yet. It starts on the live site within 4 hours of deploying, or press Run now.</span>}
       </div>
       {watch?.recent?.length > 0 && (
         <div className="mt-3 divide-y divide-line/60 border-t border-line/60 font-mono text-xs">
