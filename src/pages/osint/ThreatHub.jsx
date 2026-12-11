@@ -11,6 +11,7 @@ const GROUPS = [
     note: "Pull intel on infrastructure and the live threat landscape.",
     tools: [
       { to: "/osint/intel", title: "Intel Radar", tag: "live", desc: "Live exploited CVEs (CISA KEV) plus ransomware, dark-web, IOC & DDoS feeds — and where to report cybercrime.", icon: (<svg {...ic}><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8" /><path d="M12 4v3M12 17v3M4 12h3M17 12h3" /></svg>) },
+      { to: "/osint/defacements", title: "Defacement Archive", tag: "mirrors", desc: "A zone-h style archive of reported website defacements: attacker, team, target server and a saved mirror of each defaced page. Report one for review.", icon: (<svg {...ic}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>) },
       { to: "/osint/domain", title: "Domain Intel", tag: "whois", desc: "Registration age, registrar, nameservers, DNS records and a quick risk score for any domain.", icon: (<svg {...ic}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></svg>) },
     ],
   },

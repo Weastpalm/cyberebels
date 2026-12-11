@@ -1,0 +1,299 @@
+// Defacement Archive API — a zone-h style archive of reported website defacements.
+//
+//   GET  /api/defacements                     -> approved entries (newest first)
+//   GET  /api/defacements?mirror=ID&kind=shot -> stored screenshot (PNG)
+//   GET  /api/defacements?mirror=ID&kind=dom  -> stored page copy (HTML, scripts blocked by CSP sandbox)
+//   POST /api/defacements  {url, attacker, team, reason}  -> public "notify" (goes to the review queue)
+//
+// Admin (header x-admin-token must equal the DEFACE_ADMIN_TOKEN env var):
+//   GET  /api/defacements?admin=pending       -> review queue
+//   POST /api/defacements  {action:"approve", id, scan?, force?}   capture mirror + publish
+//   POST /api/defacements  {action:"reject", id}                   drop from the queue
+//   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
+//
+// Mirrors come from urlscan.io. With URLSCAN_API_KEY set, every notify triggers a fresh
+// unlisted scan. Without it, approval uses the newest public urlscan scan of the domain
+// (or a scan UUID / URL the admin pastes in).
+//
+// Data lives in Netlify Blobs (store "defacements"): index (approved list), pending/<id>,
+// shot/<id> (png), dom/<id> (html).
+import { getStore } from "@netlify/blobs";
+import { blockedOrigin } from "./_guard.js";
+
+export const config = {
+  path: "/api/defacements",
+  rateLimit: { windowSize: 60, windowLimit: 30, aggregateBy: ["ip", "domain"] },
+};
+
+const ORIGIN = process.env.SITE_ORIGIN || "*";
+const MAX_LIVE = 2000;
+const MAX_PENDING = 300;
+const DAILY_NOTIFY_CAP = 150;
+const MAX_SHOT = 6 * 1024 * 1024;
+const MAX_DOM = 2 * 1024 * 1024;
+export const REASONS = ["Not stated", "Political", "Patriotism", "Revenge", "Challenge", "For fun", "Other"];
+
+const store = () => getStore({ name: "defacements", consistency: "strong" });
+
+function headers(extra = {}) {
+  return {
+    "Access-Control-Allow-Origin": ORIGIN,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, x-admin-token",
+    ...extra,
+  };
+}
+const json = (status, body, extra) =>
+  new Response(JSON.stringify(body), { status, headers: headers({ "Content-Type": "application/json", "Cache-Control": "no-store", ...extra }) });
+
+// ---------- validation ----------
+const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|.*\.localhost)$/i;
+function isPrivateIp(h) {
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  }
+  return h.includes(":"); // no IPv6 literals
+}
+export function cleanUrl(raw) {
+  if (typeof raw !== "string") return null;
+  let s = raw.trim();
+  if (!s || s.length > 300) return null;
+  if (!/^https?:\/\//i.test(s)) s = "http://" + s;
+  let u;
+  try { u = new URL(s); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
+  if (!host.includes(".") || PRIVATE_HOST.test(host) || isPrivateIp(host)) return null;
+  u.hash = "";
+  return { url: u.toString(), domain: host.replace(/^www\./, ""), homepage: u.pathname === "/" && !u.search };
+}
+const NAME_RE = /^[\p{L}\p{N} ._\-@#!$*+~'|]{1,40}$/u;
+export function cleanName(raw, required) {
+  const s = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
+  if (!s) return required ? null : "";
+  return NAME_RE.test(s) ? s : null;
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const okId = (id) => typeof id === "string" && /^[a-z0-9]{8,20}$/.test(id);
+
+function isAdmin(req) {
+  const want = process.env.DEFACE_ADMIN_TOKEN || "";
+  const got = req.headers.get("x-admin-token") || "";
+  if (want.length < 12 || got.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
+// ---------- urlscan ----------
+const US = "https://urlscan.io";
+function usHeaders() { const k = process.env.URLSCAN_API_KEY; return k ? { "API-Key": k } : {}; }
+async function fetchT(url, opts = {}, ms = 9000) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
+}
+async function submitScan(url) {
+  if (!process.env.URLSCAN_API_KEY) return null;
+  try {
+    const r = await fetchT(`${US}/api/v1/scan/`, {
+      method: "POST",
+      headers: { ...usHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ url, visibility: "unlisted", tags: ["defacement"] }),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.uuid || null;
+  } catch { return null; }
+}
+async function latestScan(domain) {
+  try {
+    const q = `page.domain:"${domain}" OR page.domain:"www.${domain}"`;
+    const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=1`, { headers: usHeaders() });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return (d.results && d.results[0] && d.results[0]._id) || null;
+  } catch { return null; }
+}
+export function scanIdFrom(raw) {
+  const m = String(raw || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  return m ? m[0].toLowerCase() : null;
+}
+// Fetch the urlscan result plus screenshot + DOM. Returns null while the scan is still running.
+async function capture(uuid) {
+  const r = await fetchT(`${US}/api/v1/result/${uuid}/`, { headers: usHeaders() });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`urlscan result returned ${r.status}`);
+  const d = await r.json();
+  const page = d.page || {};
+  const task = d.task || {};
+  let shot = null, dom = null;
+  try {
+    const s = await fetchT(task.screenshotURL || `${US}/screenshots/${uuid}.png`, { headers: usHeaders() }, 12000);
+    if (s.ok) { const b = await s.arrayBuffer(); if (b.byteLength > 0 && b.byteLength <= MAX_SHOT) shot = b; }
+  } catch {}
+  try {
+    const h = await fetchT(task.domURL || `${US}/dom/${uuid}/`, { headers: usHeaders() }, 12000);
+    if (h.ok) { const t = await h.text(); if (t && t.length <= MAX_DOM) dom = t; }
+  } catch {}
+  return {
+    scannedAt: task.time || null,
+    ip: page.ip || null,
+    country: page.country || null,
+    server: page.server || null,
+    network: page.asnname || null,
+    title: (page.title || "").slice(0, 200) || null,
+    finalUrl: page.url || null,
+    shot, dom,
+  };
+}
+
+// Strip anything that could navigate or phone home from the stored page copy.
+export function sanitizeDom(html) {
+  return html
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<script\b[^>]*>/gi, "")
+    .replace(/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]*>/gi, "")
+    .replace(/<base\b[^>]*>/gi, "")
+    .replace(/<(iframe|frame|frameset|object|embed|applet|form)\b[\s\S]*?(<\/\1\s*>|\/?>)/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+}
+
+// ---------- index helpers ----------
+async function readIndex(s) { return (await s.get("index", { type: "json" })) || []; }
+async function writeIndex(s, list) { await s.setJSON("index", list.slice(0, MAX_LIVE)); }
+
+async function spendNotify(s) {
+  const key = `budget/${new Date().toISOString().slice(0, 10)}`;
+  const used = Number(await s.get(key)) || 0;
+  if (used >= DAILY_NOTIFY_CAP) return false;
+  await s.set(key, String(used + 1));
+  return true;
+}
+
+// ---------- handler ----------
+export default async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers() });
+  if (blockedOrigin({ headers: Object.fromEntries(req.headers) })) return json(403, { error: "Forbidden origin." });
+  const s = store();
+  const q = new URL(req.url).searchParams;
+
+  try {
+    if (req.method === "GET") {
+      const mirror = q.get("mirror");
+      if (mirror) {
+        if (!okId(mirror)) return json(400, { error: "Bad id." });
+        if (q.get("kind") === "dom") {
+          const html = await s.get(`dom/${mirror}`, { type: "text" });
+          if (!html) return json(404, { error: "No page copy stored." });
+          return new Response(html, {
+            status: 200,
+            headers: headers({
+              "Content-Type": "text/html; charset=utf-8",
+              "Content-Security-Policy": "sandbox; default-src 'none'; img-src * data:; style-src * 'unsafe-inline'; font-src * data:; media-src 'none'; frame-ancestors 'self'",
+              "X-Content-Type-Options": "nosniff",
+              "Referrer-Policy": "no-referrer",
+              "X-Robots-Tag": "noindex, nofollow",
+              "Cache-Control": "public, max-age=86400",
+            }),
+          });
+        }
+        const png = await s.get(`shot/${mirror}`, { type: "arrayBuffer" });
+        if (!png) return json(404, { error: "No screenshot stored." });
+        return new Response(png, { status: 200, headers: headers({ "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=604800, immutable" }) });
+      }
+
+      if (q.get("admin") === "pending") {
+        if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
+        const { blobs } = await s.list({ prefix: "pending/" });
+        const items = (await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))).filter(Boolean);
+        items.sort((a, b) => (b.submittedAt || "").localeCompare(a.submittedAt || ""));
+        return json(200, { items, urlscanKey: Boolean(process.env.URLSCAN_API_KEY) });
+      }
+
+      const items = await readIndex(s);
+      return json(200, { items, total: items.length }, { "Cache-Control": "public, max-age=60" });
+    }
+
+    if (req.method !== "POST") return json(405, { error: "Method not allowed." });
+    let body;
+    try { body = await req.json(); } catch { return json(400, { error: "Send JSON." }); }
+    if (!body || typeof body !== "object") return json(400, { error: "Send JSON." });
+
+    // ----- admin actions -----
+    if (body.action) {
+      if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
+      if (!okId(body.id)) return json(400, { error: "Bad id." });
+
+      if (body.action === "reject") {
+        await s.delete(`pending/${body.id}`);
+        return json(200, { ok: true });
+      }
+
+      if (body.action === "delete") {
+        const list = await readIndex(s);
+        await writeIndex(s, list.filter((e) => e.id !== body.id));
+        await Promise.all([s.delete(`shot/${body.id}`), s.delete(`dom/${body.id}`)]);
+        return json(200, { ok: true });
+      }
+
+      if (body.action === "approve") {
+        const entry = await s.get(`pending/${body.id}`, { type: "json" });
+        if (!entry) return json(404, { error: "Not in the review queue." });
+        const scan = scanIdFrom(body.scan) || entry.scanId || (await latestScan(entry.domain));
+        let cap = null;
+        if (scan) {
+          try { cap = await capture(scan); } catch (e) { if (!body.force) return json(502, { error: String(e.message || e) }); }
+          if (!cap && !body.force) return json(202, { error: "The urlscan.io capture isn't finished yet. Try again in a minute.", scan });
+        } else if (!body.force) {
+          return json(404, { error: "No urlscan.io capture found for this domain. Paste a scan link, or publish without a mirror." });
+        }
+        const live = {
+          id: entry.id, url: entry.url, domain: entry.domain, homepage: entry.homepage,
+          attacker: cleanName(body.attacker, false) || entry.attacker,
+          team: cleanName(body.team, false) ?? entry.team,
+          reason: REASONS.includes(body.reason) ? body.reason : entry.reason,
+          submittedAt: entry.submittedAt, approvedAt: new Date().toISOString(),
+          scanId: scan || null, scannedAt: cap?.scannedAt || null,
+          ip: cap?.ip || null, country: cap?.country || null, server: cap?.server || null,
+          network: cap?.network || null, title: cap?.title || null,
+          mirror: { shot: Boolean(cap?.shot), dom: Boolean(cap?.dom) },
+        };
+        if (cap?.shot) await s.set(`shot/${entry.id}`, cap.shot);
+        if (cap?.dom) await s.set(`dom/${entry.id}`, sanitizeDom(cap.dom));
+        const list = await readIndex(s);
+        await writeIndex(s, [live, ...list.filter((e) => e.id !== live.id)]);
+        await s.delete(`pending/${entry.id}`);
+        return json(200, { ok: true, item: live });
+      }
+      return json(400, { error: "Unknown action." });
+    }
+
+    // ----- public notify -----
+    if (body.website) return json(200, { ok: true }); // honeypot field: bots fill it, people never see it
+    const u = cleanUrl(body.url);
+    if (!u) return json(400, { error: "Enter a full public website address, like http://example.com/." });
+    const attacker = cleanName(body.attacker, true);
+    if (!attacker) return json(400, { error: "Enter the attacker or notifier name (1 to 40 letters, numbers or simple symbols)." });
+    const team = cleanName(body.team, false);
+    if (team === null) return json(400, { error: "The team name has characters we can't accept." });
+    const reason = REASONS.includes(body.reason) ? body.reason : "Not stated";
+
+    const { blobs } = await s.list({ prefix: "pending/" });
+    if (blobs.length >= MAX_PENDING) return json(429, { error: "The review queue is full right now. Try again later." });
+    const pending = (await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))).filter(Boolean);
+    if (pending.some((p) => p.url === u.url)) return json(200, { ok: true, duplicate: true });
+    if (!(await spendNotify(s))) return json(429, { error: "We've hit today's limit for new reports. Try again tomorrow." });
+
+    const entry = {
+      id: newId(), ...u, attacker, team, reason,
+      submittedAt: new Date().toISOString(),
+      scanId: await submitScan(u.url),
+    };
+    await s.setJSON(`pending/${entry.id}`, entry);
+    return json(200, { ok: true, id: entry.id });
+  } catch (e) {
+    return json(500, { error: "Something went wrong on our side." });
+  }
+};
