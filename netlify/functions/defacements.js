@@ -122,29 +122,57 @@ export async function submitScan(url) {
 async function latestScan(domain) {
   try {
     const q = `page.domain:"${domain}" OR page.domain:"www.${domain}"`;
-    const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=1`, { headers: usHeaders() });
+    const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=20`, { headers: usHeaders() });
     if (!r.ok) return null;
-    const d = await r.json();
-    return (d.results && d.results[0] && d.results[0]._id) || null;
+    const res = (await r.json()).results || [];
+    // Prefer the newest scan that shows the defacement over a later one of the cleaned-up site.
+    const hit = res.find((x) => /h[a4]ck[e3]d|d[e3]f[a4]c[e3]d|pwn[e3]d|0wn[e3]d/i.test(x.page?.title || ""));
+    return (hit || res[0])?._id || null;
   } catch { return null; }
 }
 export function scanIdFrom(raw) {
   const m = String(raw || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   return m ? m[0].toLowerCase() : null;
 }
+async function fetchShot(url) {
+  try {
+    const s = await fetchT(url, { headers: usHeaders() }, 12000);
+    if (s.ok) { const b = await s.arrayBuffer(); if (b.byteLength > 0 && b.byteLength <= MAX_SHOT) return b; }
+  } catch {}
+  return null;
+}
+// urlscan's result and DOM endpoints need an API key (they answer 401/403 without one),
+// but its search API and screenshots are public. This rebuilds the capture from those.
+async function captureFromSearch(uuid) {
+  const q = `task.uuid:${uuid}`;
+  const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(q)}&size=1`, { headers: usHeaders() });
+  if (!r.ok) throw new Error(`urlscan search returned ${r.status}`);
+  const x = ((await r.json()).results || [])[0];
+  if (!x) return null;
+  const page = x.page || {}, task = x.task || {};
+  return {
+    scannedAt: task.time || null,
+    ip: page.ip || null,
+    country: page.country || null,
+    server: page.server || null,
+    network: page.asnname || null,
+    title: (page.title || "").slice(0, 200) || null,
+    finalUrl: page.url || null,
+    shot: await fetchShot(x.screenshot || `${US}/screenshots/${uuid}.png`),
+    dom: null,
+  };
+}
 // Fetch the urlscan result plus screenshot + DOM. Returns null while the scan is still running.
 async function capture(uuid) {
   const r = await fetchT(`${US}/api/v1/result/${uuid}/`, { headers: usHeaders() });
   if (r.status === 404) return null;
+  if (r.status === 401 || r.status === 403) return captureFromSearch(uuid);
   if (!r.ok) throw new Error(`urlscan result returned ${r.status}`);
   const d = await r.json();
   const page = d.page || {};
   const task = d.task || {};
-  let shot = null, dom = null;
-  try {
-    const s = await fetchT(task.screenshotURL || `${US}/screenshots/${uuid}.png`, { headers: usHeaders() }, 12000);
-    if (s.ok) { const b = await s.arrayBuffer(); if (b.byteLength > 0 && b.byteLength <= MAX_SHOT) shot = b; }
-  } catch {}
+  const shot = await fetchShot(task.screenshotURL || `${US}/screenshots/${uuid}.png`);
+  let dom = null;
   try {
     const h = await fetchT(task.domURL || `${US}/dom/${uuid}/`, { headers: usHeaders() }, 12000);
     if (h.ok) { const t = await h.text(); if (t && t.length <= MAX_DOM) dom = t; }

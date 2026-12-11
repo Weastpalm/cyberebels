@@ -6,7 +6,7 @@ import { adminPending, adminAction, listDefacements, REASONS, fmtDate, defang } 
 const TOKEN_KEY = "deface-admin-token";
 
 function PendingCard({ p, token, onDone }) {
-  const [f, setF] = useState({ attacker: p.attacker, team: p.team || "", reason: p.reason || "Not stated", scan: "" });
+  const [f, setF] = useState({ attacker: p.attacker, team: p.team || "", reason: p.reason || "Not stated", scan: p.scanId ? `https://urlscan.io/result/${p.scanId}/` : "" });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
