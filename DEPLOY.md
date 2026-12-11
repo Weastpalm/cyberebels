@@ -34,7 +34,7 @@ Then Deploys → Trigger deploy → Clear cache and deploy site.
 (No Shodan key needed — Shodan InternetDB is keyless.)
 
 ### Gov defacement watch
-`netlify/functions/deface-watch.js` runs every 15 minutes on the live site (no settings needed). It searches urlscan.io for government pages titled like a defacement ("Hacked by …") and crawls a slice of the US .gov homepages in CISA's public list (github.com/cisagov/dotgov-data), so each homepage is checked about once a day. Hits go into the review queue at `/osint/defacements/review`. To get alerts, open that page, press **New** next to "ntfy topic", **Save**, then subscribe to the topic in the ntfy app or at ntfy.sh/<topic> (an email address is optional). The crawl only sees homepages: a page dropped on a hidden path is only found if someone scanned it on urlscan.io or reports it through the notify form.
+`netlify/functions/deface-watch.js` runs every 4 hours on the live site (no settings needed). It searches urlscan.io for government pages titled like a defacement ("Hacked by …") and crawls a slice of the US .gov homepages in CISA's public list (github.com/cisagov/dotgov-data), so each homepage is checked about once a week. Hits go into the review queue at `/osint/defacements/review`. To get alerts, open that page, press **New** next to "ntfy topic", **Save**, then subscribe to the topic in the ntfy app or at ntfy.sh/<topic> (an email address is optional). The crawl only sees homepages: a page dropped on a hidden path is only found if someone scanned it on urlscan.io or reports it through the notify form.
 
 ## 4. Point your Cloudflare domain at Netlify
 1. In Netlify: Domain management → Add a domain → `cyberebels.com`. Netlify shows you target records.

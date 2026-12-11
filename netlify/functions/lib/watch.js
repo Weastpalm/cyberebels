@@ -1,13 +1,13 @@
 // Gov defacement watch: finds defaced government sites and puts them in the
 // Defacement Archive review queue, then sends a push/email alert.
 //
-// Two sources, run by netlify/functions/deface-watch.js every 15 minutes:
+// Two sources, run by netlify/functions/deface-watch.js every 4 hours:
 //  1. urlscan.io search: recent scans (by anyone) of government pages whose title reads
 //     like a defacement ("Hacked by …"). Catches defaced sub-pages too, as long as
 //     somebody has scanned them.
 //  2. Crawl: the homepage of every US .gov domain in CISA's public list
 //     (github.com/cisagov/dotgov-data), a slice per run, so the whole list is
-//     checked about once a day. A crawl can only see homepages: a defacement
+//     checked about once a week. A crawl can only see homepages: a defacement
 //     dropped on a hidden path (like /b0yz.html) is only found through source 1
 //     or a report sent in through the notify form.
 //
@@ -18,7 +18,7 @@
 export const DOTGOV_CSV = "https://raw.githubusercontent.com/cisagov/dotgov-data/main/current-full.csv";
 const US = "https://urlscan.io";
 const UA = "Mozilla/5.0 (compatible; CyberebelsDefacementWatch/1.0; +https://cyberebels.com/osint/defacements)";
-const CHUNK = 250;            // homepages per run
+const CHUNK = 450;            // homepages per run (the 24 s budget stops it early if needed)
 const CONCURRENCY = 60;
 const PAGE_TIMEOUT = 6000;
 const MAX_READ = 160 * 1024;  // bytes read per homepage

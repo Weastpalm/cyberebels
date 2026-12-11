@@ -1,10 +1,10 @@
-// Scheduled: every 15 minutes, look for defaced government sites (see lib/watch.js).
+// Scheduled: every 4 hours, look for defaced government sites (see lib/watch.js).
 // Runs on the published production site only; no Netlify settings needed.
 import { getStore } from "@netlify/blobs";
 import { runWatch } from "./lib/watch.js";
 import { submitScan } from "./defacements.js";
 
-export const config = { schedule: "*/15 * * * *" };
+export const config = { schedule: "0 */4 * * *" };
 
 export default async () => {
   const s = getStore({ name: "defacements", consistency: "strong" });
