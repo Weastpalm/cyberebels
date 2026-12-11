@@ -24,11 +24,15 @@ function PendingCard({ p, token, onDone }) {
       <div className="flex flex-wrap items-baseline gap-2">
         <p className="break-all font-mono text-base font-bold text-ink">{defang(p.url)}</p>
         {p.homepage && <span className="chip border-brand/50 text-brand">homepage</span>}
+        {p.auto && <span className="chip border-warn/50 text-warn">auto-detected · {p.auto.source}</span>}
         <span className="ml-auto font-mono text-xs text-faint">reported {fmtDate(p.submittedAt)}</span>
       </div>
+      {p.auto?.title && <p className="mt-1 break-all font-mono text-xs text-muted">Page title: {p.auto.title}</p>}
       <p className="mt-1 font-mono text-xs text-faint">
         {p.scanId
           ? <>Fresh scan: <a href={`https://urlscan.io/result/${p.scanId}/`} target="_blank" rel="noopener noreferrer" className="link-accent">check it on urlscan.io ↗</a></>
+          : p.auto?.source === "crawl"
+          ? <>The crawler saved a copy of the page; approving publishes it as the mirror. <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">urlscan scans ↗</a></>
           : <>No fresh scan (no urlscan key). <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">Look at existing scans ↗</a></>}
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-4">
@@ -44,6 +48,89 @@ function PendingCard({ p, token, onDone }) {
       </div>
       {msg && <p className="mt-2 font-mono text-xs text-warn">{msg.text}</p>}
       <p className="mt-2 text-xs text-faint">Before approving, open the scan and confirm the page is really defaced and the name matches what's signed on it.</p>
+    </div>
+  );
+}
+
+function randomTopic() {
+  const a = new Uint8Array(12);
+  crypto.getRandomValues(a);
+  return "cyberebels-" + Array.from(a, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+}
+
+function WatchPanel({ token, watch, settings, onRan }) {
+  const [f, setF] = useState({ ntfy: settings?.ntfy || "", email: settings?.email || "" });
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState("");
+  useEffect(() => { setF({ ntfy: settings?.ntfy || "", email: settings?.email || "" }); }, [settings?.ntfy, settings?.email]);
+
+  async function act(action, extra = {}) {
+    setBusy(action); setMsg(null);
+    const r = await adminAction(token, { action, ...extra });
+    setBusy("");
+    if (!r.ok) return setMsg({ bad: true, text: r.error || "Failed." });
+    if (action === "watch-settings") setMsg({ text: "Saved." });
+    if (action === "watch-test") setMsg({ text: "Test alert sent. It should show up within a few seconds." });
+    if (action === "watch-run") {
+      const u = r.run?.urlscan, c = r.run?.crawl;
+      setMsg({ text: `Done: urlscan ${u?.error ? "failed (" + u.error + ")" : `${u?.hits ?? 0} gov hit(s)`}, crawled ${c?.checked ?? 0} homepages, ${r.run?.added ?? 0} new in the queue.` });
+      onRan();
+    }
+  }
+
+  const last = watch?.lastRun;
+  const pct = watch?.listSize ? Math.round(((watch.cursor || 0) / watch.listSize) * 100) : 0;
+  return (
+    <div className="panel mt-6 p-5">
+      <p className="mono-label">// gov watch</p>
+      <p className="mt-2 text-sm text-muted">
+        Every 15 minutes the site checks urlscan.io for government pages titled like a defacement
+        ("Hacked by …") and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~15,000"} US
+        .gov homepages in CISA's list, so every homepage is checked about once a day. Hits land in this queue and send an alert.
+      </p>
+      <div className="mt-3 grid gap-1 font-mono text-xs text-faint">
+        {last ? <>
+          <span>Last run {fmtDate(last.at)} · {last.added} new · urlscan {last.urlscan?.error ? `error: ${last.urlscan.error}` : `${last.urlscan?.hits ?? 0} gov hit(s) in ${last.urlscan?.results ?? 0} results`}</span>
+          {last.crawl && <span>Crawl: {last.crawl.checked} homepages ({last.crawl.reachable} answered), {last.crawl.hits} hit(s) · list position {pct}% · full passes {watch.passes || 0}</span>}
+        </> : <span>Hasn't run yet. It starts on the live site within 15 minutes of deploying, or press Run now.</span>}
+      </div>
+      {watch?.recent?.length > 0 && (
+        <div className="mt-3 divide-y divide-line/60 border-t border-line/60 font-mono text-xs">
+          {watch.recent.slice(0, 8).map((d) => (
+            <div key={d.url + d.at} className="flex flex-wrap gap-2 py-1">
+              <span className="text-faint">{fmtDate(d.at)}</span><span className="break-all text-ink">{defang(d.url)}</span><span className="text-muted">{d.attacker}</span><span className="text-faint">{d.source}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form className="mt-5 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); act("watch-settings", f); }}>
+        <label>
+          <span className="mono-label">ntfy topic (push alerts)</span>
+          <div className="mt-1 flex gap-2">
+            <input className="field py-2" value={f.ntfy} onChange={(e) => setF({ ...f, ntfy: e.target.value })} placeholder="press New" />
+            <button type="button" className="btn-ghost px-3 py-2 text-xs" onClick={() => setF({ ...f, ntfy: randomTopic() })}>New</button>
+          </div>
+        </label>
+        <label>
+          <span className="mono-label">Email (optional)</span>
+          <input type="email" className="field mt-1 py-2" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@example.com" />
+        </label>
+        <div className="flex items-end gap-2">
+          <button disabled={!!busy} className="btn-primary px-3 py-2 text-xs">{busy === "watch-settings" ? "Saving…" : "Save"}</button>
+          <button type="button" disabled={!!busy || !settings?.ntfy} onClick={() => act("watch-test")} className="btn-ghost px-3 py-2 text-xs">Test</button>
+          <button type="button" disabled={!!busy} onClick={() => act("watch-run")} className="btn-ghost px-3 py-2 text-xs">{busy === "watch-run" ? "Running…" : "Run now"}</button>
+        </div>
+      </form>
+      {msg && <p className={`mt-2 font-mono text-xs ${msg.bad ? "text-danger" : "text-brand"}`}>{msg.text}</p>}
+      <p className="mt-2 text-xs text-faint">
+        Alerts go through ntfy.sh (free, no account). Install the ntfy app on your phone, or open{" "}
+        {settings?.ntfy
+          ? <a href={`https://ntfy.sh/${settings.ntfy}`} target="_blank" rel="noopener noreferrer" className="link-accent">ntfy.sh/{settings.ntfy} ↗</a>
+          : "ntfy.sh/<your topic>"}{" "}
+        in a browser, and subscribe to the topic. Anyone who knows the topic name can read the alerts, so keep it random.
+        If you add an email address, ntfy.sh also emails each alert to it.
+      </p>
     </div>
   );
 }
@@ -65,7 +152,7 @@ export default function DefacementsReview() {
       if (r.status === 401) { sessionStorage.removeItem(TOKEN_KEY); setToken(""); }
       return;
     }
-    setPending({ status: "done", items: r.items || [], urlscanKey: r.urlscanKey });
+    setPending({ status: "done", items: r.items || [], urlscanKey: r.urlscanKey, watch: r.watch, watchSettings: r.watchSettings });
     const l = await listDefacements();
     setLive(l.items || []);
   }
@@ -101,6 +188,7 @@ export default function DefacementsReview() {
               <button onClick={() => { sessionStorage.removeItem(TOKEN_KEY); setToken(""); setPending({ status: "idle", items: [] }); }} className="btn-ghost px-3 py-2 text-xs">Lock</button>
               {pending.status === "done" && <span className="font-mono text-xs text-faint">{pending.items.length} waiting · urlscan key {pending.urlscanKey ? "set" : "not set"}</span>}
             </div>
+            {pending.status === "done" && <WatchPanel token={token} watch={pending.watch} settings={pending.watchSettings} onRan={() => load()} />}
             {pending.status === "loading" && <p className="mt-6 font-mono text-sm text-faint">Loading…</p>}
             {pending.status === "error" && <p className="mt-6 font-mono text-sm text-danger">{pending.error}</p>}
             {pending.status === "done" && pending.items.length === 0 && <p className="mt-6 font-mono text-sm text-muted">Nothing waiting for review.</p>}
