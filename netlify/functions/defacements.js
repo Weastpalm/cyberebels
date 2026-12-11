@@ -12,6 +12,7 @@
 //   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
 //   POST /api/defacements  {action:"watch-settings", ntfy, email, extra}  alert settings and custom watch list (extra: sites/URLs, one per line, up to 100) for the gov watch
 //   POST /api/defacements  {action:"watch-test"}                   send a test alert
+//   GET  /api/defacements?admin=live                              live progress of the gov watch (admin)
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
 // Mirrors come from urlscan.io. With URLSCAN_API_KEY set, every notify triggers a fresh
@@ -244,6 +245,11 @@ export default async (req) => {
         return new Response(png, { status: 200, headers: headers({ "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=604800, immutable" }) });
       }
 
+      if (q.get("admin") === "live") {
+        if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
+        const [live, st] = await Promise.all([s.get("watch/live", { type: "json" }), s.get("watch/state", { type: "json" })]);
+        return json(200, { live: live || null, cursor: st?.cursor || 0, hostCount: st?.hostCount || st?.listSize || 0, passes: st?.passes || 0 }, { "Cache-Control": "no-store" });
+      }
       if (q.get("admin") === "pending") {
         if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
         const { blobs } = await s.list({ prefix: "pending/" });
@@ -285,7 +291,7 @@ export default async (req) => {
         return ok ? json(200, { ok: true }) : json(502, { error: "ntfy.sh didn't accept the alert. Try again in a minute." });
       }
       if (body.action === "watch-run") {
-        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl });
+        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl, trigger: "run now" });
         return json(200, { ok: true, run });
       }
 

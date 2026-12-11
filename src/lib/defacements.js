@@ -20,6 +20,7 @@ export const listDefacements = () => call(API);
 export const notifyDefacement = (body) =>
   call(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const adminPending = (token) => call(`${API}?admin=pending`, { headers: { "x-admin-token": token } });
+export const adminLive = (token) => call(`${API}?admin=live`, { headers: { "x-admin-token": token } });
 export const adminAction = (token, body) =>
   call(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-token": token }, body: JSON.stringify(body) });
 

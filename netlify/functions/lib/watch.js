@@ -14,7 +14,7 @@
 //     source 1, source 3 or a report sent in through the notify form.
 //  3. Custom watch list (watch/settings.extra): sites or exact URLs checked every run.
 //
-// Blobs (store "defacements"): watch/state, watch/domains, watch/subs, watch/seen, watch/settings,
+// Blobs (store "defacements"): watch/live (progress of the current run), watch/state, watch/domains, watch/subs, watch/seen, watch/settings,
 // watch/budget/<day>, pending/<id> (queue entries), pdom/<id> (crawled page copy).
 // This file has no imports so it can be tested with plain node.
 
@@ -269,7 +269,27 @@ async function addToQueue(s, hit, submitScan) {
   return entry;
 }
 
-// opts: { budgetMs, crawl (bool), submitScan (fn|undefined), reviewUrl }
+// Live progress for the review page (blob watch/live), written at most every 1.5 s while
+// a run is going, plus once at the end.
+function liveReporter(s, base) {
+  const live = { running: true, startedAt: new Date().toISOString(), phase: "starting", host: null, done: 0, total: 0, ...base };
+  let last = 0, writing = null;
+  const write = () => (writing = s.setJSON("watch/live", { ...live, updatedAt: new Date().toISOString() }).catch(() => {}).finally(() => { writing = null; }));
+  return {
+    live,
+    update(patch) {
+      Object.assign(live, patch);
+      if (!writing && Date.now() - last >= 1500) { last = Date.now(); write(); }
+    },
+    async end(patch) {
+      if (writing) await writing;
+      Object.assign(live, patch, { running: false, finishedAt: new Date().toISOString() });
+      await write();
+    },
+  };
+}
+
+// opts: { budgetMs, crawl (bool), submitScan (fn|undefined), reviewUrl, trigger }
 export async function runWatch(s, opts = {}) {
   const started = Date.now();
   const deadline = started + (opts.budgetMs || 24000);
@@ -277,6 +297,8 @@ export async function runWatch(s, opts = {}) {
   const seen = (await s.get("watch/seen", { type: "json" })) || {};
   const run = { at: new Date().toISOString(), urlscan: null, crawl: null, added: 0 };
   const found = [];
+  const rep = liveReporter(s, { trigger: opts.trigger || "schedule", budgetMs: opts.budgetMs || 24000 });
+  rep.update({ phase: "urlscan" });
 
   try {
     const u = await urlscanSource();
@@ -287,8 +309,13 @@ export async function runWatch(s, opts = {}) {
   const settings = (await s.get("watch/settings", { type: "json" })) || {};
   const extra = parseExtra(settings.extra);
   if (extra.length && Date.now() < deadline - 4000) {
-    const extraHits = []; let ok = 0;
-    await pool(extra, 20, async (url) => { const r = await checkUrl(url, "watch list"); if (r.ok) ok++; if (r.hit) extraHits.push(r.hit); }, deadline - 3000);
+    const extraHits = []; let ok = 0, n = 0;
+    rep.update({ phase: "watch list", total: extra.length, done: 0 });
+    await pool(extra, 20, async (url) => {
+      rep.update({ host: url });
+      const r = await checkUrl(url, "watch list"); if (r.ok) ok++; if (r.hit) extraHits.push(r.hit);
+      rep.update({ done: ++n });
+    }, deadline - 3000);
     run.extra = { checked: extra.length, reachable: ok, hits: extraHits.length };
     found.push(...extraHits);
   }
@@ -317,8 +344,13 @@ export async function runWatch(s, opts = {}) {
     if (hosts.length) {
       const start = (state.cursor || 0) % hosts.length;
       const slice = hosts.slice(start, start + CHUNK);
-      let ok = 0; const crawlHits = [];
-      const done = await pool(slice, CONCURRENCY, async (h) => { const r = await checkHost(h); if (r.ok) ok++; if (r.hit) crawlHits.push(r.hit); }, deadline - 2500);
+      let ok = 0, n = 0; const crawlHits = [];
+      rep.update({ phase: "crawl", total: slice.length, done: 0, start, hostCount: hosts.length });
+      const done = await pool(slice, CONCURRENCY, async (h) => {
+        rep.update({ host: h });
+        const r = await checkHost(h); if (r.ok) ok++; if (r.hit) crawlHits.push(r.hit);
+        rep.update({ done: ++n, hits: crawlHits.length });
+      }, deadline - 2500);
       state.cursor = (start + done) % hosts.length;
       if (state.cursor < start || start + done >= hosts.length) state.passes = (state.passes || 0) + 1;
       run.crawl = { checked: done, reachable: ok, hits: crawlHits.length, from: slice[0], to: slice[done - 1] };
@@ -355,5 +387,6 @@ export async function runWatch(s, opts = {}) {
   run.ms = Date.now() - started;
   await s.setJSON("watch/seen", seen);
   await s.setJSON("watch/state", state);
+  await rep.end({ phase: "done", added: fresh.length, cursor: state.cursor || 0, hostCount: state.hostCount || state.listSize || 0 });
   return { run, fresh };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Seo from "../../components/Seo.jsx";
-import { adminPending, adminAction, listDefacements, REASONS, fmtDate, defang } from "../../lib/defacements.js";
+import { adminPending, adminAction, adminLive, listDefacements, REASONS, fmtDate, defang } from "../../lib/defacements.js";
 
 const TOKEN_KEY = "deface-admin-token";
 
@@ -72,6 +72,79 @@ function randomTopic() {
   return "cyberebels-" + Array.from(a, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
 }
 
+function Bar({ value, className = "" }) {
+  const v = Math.max(0, Math.min(100, value || 0));
+  return (
+    <div className={"h-2 w-full overflow-hidden rounded bg-line/50 " + className} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)}>
+      <div className="h-full rounded bg-brand transition-[width] duration-500" style={{ width: `${v}%` }} />
+    </div>
+  );
+}
+
+// Next scheduled run: the cron is "0 */4 * * *" (UTC).
+function nextRun(now = new Date()) {
+  const d = new Date(now); d.setUTCMinutes(0, 0, 0);
+  d.setUTCHours(Math.floor(d.getUTCHours() / 4) * 4 + 4);
+  return d;
+}
+const PHASES = { starting: "Starting", urlscan: "Searching urlscan.io", "watch list": "Checking the watch list", crawl: "Crawling", done: "Finished" };
+
+// Live view of the gov watch: polls every 1.5 s while a run is going, every 15 s otherwise.
+function WatchProgress({ token, watch, fast }) {
+  const [d, setD] = useState(null);
+  const running = Boolean(d?.live?.running && Date.now() - Date.parse(d.live.updatedAt) < 20000);
+  useEffect(() => {
+    let stop = false, timer;
+    const tick = async () => {
+      const r = await adminLive(token);
+      if (stop) return;
+      if (!r.error) setD(r);
+      const live = !r.error && r.live?.running && Date.now() - Date.parse(r.live.updatedAt) < 20000;
+      timer = setTimeout(tick, live || fast ? 1500 : 15000);
+    };
+    tick();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [token, fast]);
+
+  const L = d?.live;
+  const hostCount = (running ? L?.hostCount : d?.hostCount) || watch?.hostCount || watch?.listSize || 0;
+  const cursor = running && L?.phase === "crawl" ? (L.start || 0) + (L.done || 0) : (d?.cursor ?? watch?.cursor ?? 0);
+  const pass = hostCount ? (Math.min(cursor, hostCount) / hostCount) * 100 : 0;
+  const runPct = L?.total ? (L.done / L.total) * 100 : 0;
+  const elapsed = running ? Math.max(0, (Date.now() - Date.parse(L.startedAt)) / 1000) : 0;
+
+  return (
+    <div className="mt-4 rounded border border-line/60 p-3 font-mono text-xs">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className={running ? "text-brand" : "text-faint"}>{running ? "● Running" : "○ Idle"}</span>
+        {running
+          ? <span className="text-muted">{PHASES[L.phase] || L.phase} · {L.trigger} · {elapsed.toFixed(0)}s of {Math.round((L.budgetMs || 24000) / 1000)}s</span>
+          : <span className="text-faint">
+              {L?.finishedAt ? <>Last run finished {fmtDate(L.finishedAt)}{L.trigger ? ` (${L.trigger})` : ""}. </> : null}
+              Next scheduled run {fmtDate(nextRun().toISOString())}.
+            </span>}
+      </div>
+      {running && (
+        <div className="mt-2">
+          <div className="flex flex-wrap justify-between gap-2 text-faint">
+            <span>This run{L.total ? `: ${L.done.toLocaleString()} / ${L.total.toLocaleString()}` : ""}{L.hits ? ` · ${L.hits} hit(s)` : ""}</span>
+            <span>{runPct.toFixed(0)}%</span>
+          </div>
+          <Bar value={runPct} className="mt-1" />
+          <p className="mt-2 truncate text-muted">Now scanning: <span className="text-ink">{L.host || "…"}</span></p>
+        </div>
+      )}
+      <div className="mt-3">
+        <div className="flex flex-wrap justify-between gap-2 text-faint">
+          <span>Full pass: {Math.min(cursor, hostCount).toLocaleString()} / {hostCount.toLocaleString()} hosts · passes done {d?.passes ?? watch?.passes ?? 0}</span>
+          <span>{pass.toFixed(1)}%</span>
+        </div>
+        <Bar value={pass} className="mt-1" />
+      </div>
+    </div>
+  );
+}
+
 function WatchPanel({ token, watch, settings, onRan }) {
   const extraText = (settings?.extra || []).join("\n");
   const [f, setF] = useState({ ntfy: settings?.ntfy || "", email: settings?.email || "", extra: extraText });
@@ -116,6 +189,7 @@ function WatchPanel({ token, watch, settings, onRan }) {
           {last.extra && <span>Watch list: {last.extra.checked} checked, {last.extra.hits} hit(s)</span>}
         </> : <span>Hasn't run yet. It runs on the live site every 4 hours (00:00, 04:00, 08:00… UTC), or press Run now.</span>}
       </div>
+      <WatchProgress token={token} watch={watch} fast={busy === "watch-run"} />
       {watch?.recent?.length > 0 && (
         <div className="mt-3 divide-y divide-line/60 border-t border-line/60 font-mono text-xs">
           {watch.recent.slice(0, 8).map((d) => (
