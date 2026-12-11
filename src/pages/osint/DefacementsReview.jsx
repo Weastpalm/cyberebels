@@ -149,6 +149,41 @@ function WatchProgress({ token, watch, fast }) {
   );
 }
 
+// The key goes to the site's own storage and is never shown again; the page only learns whether one is set.
+function UrlscanKeyForm({ token, keySet, source, onSaved }) {
+  const [key, setKey] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function save(value) {
+    setBusy(true); setMsg(null);
+    const r = await adminAction(token, { action: "urlscan-key", key: value });
+    setBusy(false);
+    if (!r.ok) return setMsg({ bad: true, text: r.error || "Failed." });
+    setKey("");
+    setMsg({ text: value ? "Saved. urlscan.io accepted the key." : "Key removed." });
+    onSaved();
+  }
+  return (
+    <div className="panel mt-6 p-5">
+      <p className="mono-label">// urlscan.io API key</p>
+      <p className="mt-2 text-sm text-muted">
+        {keySet
+          ? source === "netlify" ? "Set in the site's Netlify settings (URLSCAN_API_KEY)." : "Saved. Approvals get full urlscan captures (screenshot + page copy), and new reports get a fresh scan."
+          : "Not set. Without a key, approvals use urlscan's public screenshot only."}
+      </p>
+      {source !== "netlify" && (
+        <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) save(key.trim()); }}>
+          <input type="password" autoComplete="off" spellCheck={false} className="field max-w-sm py-2 font-mono text-xs" value={key} onChange={(e) => setKey(e.target.value)} placeholder={keySet ? "paste a new key to replace it" : "paste your urlscan API key"} aria-label="urlscan API key" />
+          <button disabled={busy || !key.trim()} className="btn-primary px-3 py-2 text-xs">{busy ? "Checking…" : "Save key"}</button>
+          {keySet && <button type="button" disabled={busy} onClick={() => save("")} className="btn-ghost px-3 py-2 text-xs hover:border-danger hover:text-danger">Remove</button>}
+        </form>
+      )}
+      {msg && <p className={`mt-2 font-mono text-xs ${msg.bad ? "text-danger" : "text-brand"}`}>{msg.text}</p>}
+      <p className="mt-2 text-xs text-faint">Get a key from your urlscan.io account under Settings &amp; API. It's stored on the site's server, never in the code, and isn't shown on this page again.</p>
+    </div>
+  );
+}
+
 function WatchPanel({ token, watch, settings, onRan }) {
   const extraText = (settings?.extra || []).join("\n");
   const [f, setF] = useState({ ntfy: settings?.ntfy || "", email: settings?.email || "", extra: extraText });
@@ -261,7 +296,7 @@ export default function DefacementsReview() {
       if (r.status === 401) { sessionStorage.removeItem(TOKEN_KEY); setToken(""); }
       return;
     }
-    setPending({ status: "done", items: r.items || [], urlscanKey: r.urlscanKey, watch: r.watch, watchSettings: r.watchSettings });
+    setPending({ status: "done", items: r.items || [], urlscanKey: r.urlscanKey, urlscanKeySource: r.urlscanKeySource, watch: r.watch, watchSettings: r.watchSettings });
     const l = await listDefacements();
     setLive(l.items || []);
   }
@@ -297,6 +332,7 @@ export default function DefacementsReview() {
               <button onClick={() => { sessionStorage.removeItem(TOKEN_KEY); setToken(""); setPending({ status: "idle", items: [] }); }} className="btn-ghost px-3 py-2 text-xs">Lock</button>
               {pending.status === "done" && <span className="font-mono text-xs text-faint">{pending.items.length} waiting · urlscan key {pending.urlscanKey ? "set" : "not set"}</span>}
             </div>
+            {pending.status === "done" && <UrlscanKeyForm token={token} keySet={pending.urlscanKey} source={pending.urlscanKeySource} onSaved={() => load()} />}
             {pending.status === "done" && <WatchPanel token={token} watch={pending.watch} settings={pending.watchSettings} onRan={() => load()} />}
             {pending.status === "loading" && <p className="mt-6 font-mono text-sm text-faint">Loading…</p>}
             {pending.status === "error" && <p className="mt-6 font-mono text-sm text-danger">{pending.error}</p>}

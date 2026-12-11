@@ -16,7 +16,9 @@
 //   GET  /api/defacements?admin=live                              live progress of the gov watch (admin)
 //   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
-// Mirrors come from urlscan.io. With URLSCAN_API_KEY set, every notify triggers a fresh
+//   POST /api/defacements  {action:"urlscan-key", key}             save the urlscan API key ("" clears it)
+//
+// Mirrors come from urlscan.io. With an API key (URLSCAN_API_KEY on Netlify, or saved on the review page), every notify triggers a fresh
 // unlisted scan. Without it, approval uses the newest public urlscan scan of the domain
 // (or a scan UUID / URL the admin pastes in).
 //
@@ -103,13 +105,32 @@ function isAdmin(req) {
 
 // ---------- urlscan ----------
 const US = "https://urlscan.io";
-function usHeaders() { const k = process.env.URLSCAN_API_KEY; return k ? { "API-Key": k } : {}; }
+// The urlscan API key comes from the URLSCAN_API_KEY setting on Netlify or, without one, from
+// the key saved on the review page (blob secrets/urlscan-key, never sent back to the browser).
+const KEY_BLOB = "secrets/urlscan-key";
+export const URLSCAN_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let usKey = process.env.URLSCAN_API_KEY || "";
+let usKeySource = usKey ? "netlify" : "";
+export async function loadUrlscanKey(s) {
+  if (process.env.URLSCAN_API_KEY) { usKey = process.env.URLSCAN_API_KEY; usKeySource = "netlify"; return usKey; }
+  try { usKey = (await s.get(KEY_BLOB, { type: "text" })) || ""; } catch { usKey = ""; }
+  usKeySource = usKey ? "saved" : "";
+  return usKey;
+}
+// 401/403 means urlscan doesn't accept the key; anything else (or a network error) is not held against it.
+async function checkUrlscanKey(key) {
+  try {
+    const r = await fetchT(`${US}/user/quotas/`, { headers: { "API-Key": key } }, 8000);
+    return !(r.status === 401 || r.status === 403);
+  } catch { return true; }
+}
+function usHeaders() { return usKey ? { "API-Key": usKey } : {}; }
 async function fetchT(url, opts = {}, ms = 9000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
 }
 export async function submitScan(url) {
-  if (!process.env.URLSCAN_API_KEY) return null;
+  if (!usKey) return null;
   try {
     const r = await fetchT(`${US}/api/v1/scan/`, {
       method: "POST",
@@ -219,6 +240,7 @@ export default async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers() });
   if (blockedOrigin({ headers: Object.fromEntries(req.headers) })) return json(403, { error: "Forbidden origin." });
   const s = store();
+  await loadUrlscanKey(s);
   const q = new URL(req.url).searchParams;
 
   try {
@@ -257,7 +279,7 @@ export default async (req) => {
         const items = (await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))).filter(Boolean);
         items.sort((a, b) => (b.submittedAt || "").localeCompare(a.submittedAt || ""));
         const [watch, watchSettings] = await Promise.all([s.get("watch/state", { type: "json" }), s.get("watch/settings", { type: "json" })]);
-        return json(200, { items, urlscanKey: Boolean(process.env.URLSCAN_API_KEY), watch: watch || null, watchSettings: watchSettings || {} });
+        return json(200, { items, urlscanKey: Boolean(usKey), urlscanKeySource: usKeySource, watch: watch || null, watchSettings: watchSettings || {} });
       }
 
       const items = await readIndex(s);
@@ -285,6 +307,15 @@ export default async (req) => {
         await s.setJSON("watch/settings", { ntfy, email, extra });
         return json(200, { ok: true, extra });
       }
+      if (body.action === "urlscan-key") {
+        const key = typeof body.key === "string" ? body.key.trim() : "";
+        if (!key) { await s.delete(KEY_BLOB); await loadUrlscanKey(s); return json(200, { ok: true, urlscanKey: Boolean(usKey), urlscanKeySource: usKeySource }); }
+        if (!URLSCAN_KEY_RE.test(key)) return json(400, { error: "A urlscan API key looks like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx." });
+        if (!(await checkUrlscanKey(key))) return json(400, { error: "urlscan.io didn't accept that key." });
+        await s.set(KEY_BLOB, key);
+        await loadUrlscanKey(s);
+        return json(200, { ok: true, urlscanKey: true, urlscanKeySource: usKeySource });
+      }
       if (body.action === "watch-test-hit") {
         const r = await addTestHit(s, reviewUrl);
         if (r.error) return json(409, { error: r.error });
@@ -297,7 +328,7 @@ export default async (req) => {
         return ok ? json(200, { ok: true }) : json(502, { error: "ntfy.sh didn't accept the alert. Try again in a minute." });
       }
       if (body.action === "watch-run") {
-        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl, trigger: "run now" });
+        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl, trigger: "run now", urlscanKey: usKey });
         return json(200, { ok: true, run });
       }
 

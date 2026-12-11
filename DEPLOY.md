@@ -28,7 +28,7 @@ Site configuration → Environment variables → Add a variable (one per key):
 - `ABUSEIPDB_API_KEY` = your AbuseIPDB key
 - `IPQS_API_KEY` — optional. IPQualityScore fraud/risk score for IPs, domains & URLs. Free tier ~5,000 lookups/month: create a free account at ipqualityscore.com and copy the API key.
 - `DEFACE_ADMIN_TOKEN` — optional. Overrides the built-in Defacement Archive review password (`/osint/defacements/review`). Without it, the password whose hash is in `netlify/functions/defacements.js` is used.
-- `URLSCAN_API_KEY` — optional. Free key from urlscan.io (Settings → API). With it, every defacement report gets a fresh, unlisted urlscan capture right away. Without it, approval uses the newest public urlscan scan of that domain, or a scan link you paste in.
+- `URLSCAN_API_KEY` — optional. Free key from urlscan.io (Settings → API). It can also be pasted into the "urlscan.io API key" box on `/osint/defacements/review` (no Netlify access needed); a Netlify setting wins over a saved key. With it, every defacement report gets a fresh, unlisted urlscan capture right away. Without it, approval uses the newest public urlscan scan of that domain, or a scan link you paste in.
 - `SITE_ORIGIN` = your final URL (set after the domain works, e.g. `https://cyberebels.com`)
 Then Deploys → Trigger deploy → Clear cache and deploy site.
 (No Shodan key needed — Shodan InternetDB is keyless.)

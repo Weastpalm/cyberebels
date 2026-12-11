@@ -136,9 +136,9 @@ async function pool(items, n, fn, deadline) {
 // ---------- sources ----------
 const US_QUERY = 'page.title:("hacked by" OR "defaced by" OR "h4ck3d" OR "pwned by" OR hacked OR defaced) AND date:>now-3d';
 
-export async function urlscanSource() {
+export async function urlscanSource(key = process.env.URLSCAN_API_KEY) {
   const headers = { "User-Agent": UA };
-  if (process.env.URLSCAN_API_KEY) headers["API-Key"] = process.env.URLSCAN_API_KEY;
+  if (key) headers["API-Key"] = key;
   const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(US_QUERY)}&size=100`, { headers }, 9000);
   if (!r.ok) throw new Error(`urlscan search returned ${r.status}`);
   const d = await r.json();
@@ -311,7 +311,7 @@ function liveReporter(s, base) {
   };
 }
 
-// opts: { budgetMs, crawl (bool), submitScan (fn|undefined), reviewUrl, trigger }
+// opts: { budgetMs, crawl (bool), submitScan (fn|undefined), reviewUrl, trigger, urlscanKey }
 export async function runWatch(s, opts = {}) {
   const started = Date.now();
   const deadline = started + (opts.budgetMs || 24000);
@@ -323,7 +323,7 @@ export async function runWatch(s, opts = {}) {
   rep.update({ phase: "urlscan" });
 
   try {
-    const u = await urlscanSource();
+    const u = await urlscanSource(opts.urlscanKey || process.env.URLSCAN_API_KEY);
     run.urlscan = { results: u.results, hits: u.hits.length };
     found.push(...u.hits);
   } catch (e) { run.urlscan = { error: String(e.message || e) }; }
