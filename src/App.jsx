@@ -34,7 +34,6 @@ import OsintQR from "./pages/osint/QRScanner.jsx";
 import OsintIntel from "./pages/osint/IntelRadar.jsx";
 import Defacements from "./pages/osint/Defacements.jsx";
 import DefacementMirror from "./pages/osint/DefacementMirror.jsx";
-import DefacementsReview from "./pages/osint/DefacementsReview.jsx";
 import PentestHub from "./pages/pentest/Hub.jsx";
 import PentestSubdomains from "./pages/osint/Subdomains.jsx";
 import PentestNmap from "./pages/pentest/Nmap.jsx";
@@ -119,7 +118,6 @@ export default function App() {
             <Route path="/osint/qr" element={<OsintQR />} />
             <Route path="/osint/intel" element={<OsintIntel />} />
             <Route path="/osint/defacements" element={<Defacements />} />
-            <Route path="/osint/defacements/review" element={<DefacementsReview />} />
             <Route path="/osint/defacements/:id" element={<DefacementMirror />} />
             <Route path="/pentest" element={<PentestHub />} />
             <Route path="/pentest/subdomains" element={<PentestSubdomains />} />

@@ -96,7 +96,11 @@ const okId = (id) => typeof id === "string" && /^[a-z0-9]{8,20}$/.test(id);
 // Netlify settings. The password itself is 32 random characters and is never committed.
 // To rotate: hash a new random password (sha256, hex) and replace the value below.
 const ADMIN_HASH = "fb4b89c9146404a1f7eac07813c215372d466427ec81136761f8f747233a8cc0";
+// Review and the gov watch run in the Cloudflare Worker (workers.dev, behind Cloudflare Access),
+// not on Netlify: every admin action here is refused. Netlify only serves the public archive.
+const ADMIN_ON_NETLIFY = false;
 function isAdmin(req) {
+  if (!ADMIN_ON_NETLIFY) return false;
   const got = req.headers.get("x-admin-token") || "";
   if (!got || got.length > 200) return false;
   const env = process.env.DEFACE_ADMIN_TOKEN || "";

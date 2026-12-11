@@ -1,6 +1,8 @@
 // Client helpers for the Defacement Archive (/osint/defacements).
-// The API is netlify/functions/defacements.js, served at /api/defacements.
-export const API = "/api/defacements";
+// The archive's data, mirrors and report form are served by the defacement worker on
+// Cloudflare (defacements.cyberebels.com), so this page shows the same live list as the worker.
+// It allows cross-origin requests from https://cyberebels.com.
+export const API = "https://defacements.cyberebels.com/api/defacements";
 export const REASONS = ["Not stated", "Political", "Patriotism", "Revenge", "Challenge", "For fun", "Other"];
 export const PAGE_SIZE = 25;
 
@@ -19,10 +21,6 @@ async function call(path, opts = {}) {
 export const listDefacements = () => call(API);
 export const notifyDefacement = (body) =>
   call(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-export const adminPending = (token) => call(`${API}?admin=pending`, { headers: { "x-admin-token": token } });
-export const adminLive = (token) => call(`${API}?admin=live`, { headers: { "x-admin-token": token } });
-export const adminAction = (token, body) =>
-  call(API, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-token": token }, body: JSON.stringify(body) });
 
 // "US" -> 🇺🇸
 export function flag(cc) {
