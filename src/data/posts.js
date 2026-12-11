@@ -3,6 +3,55 @@
 
 export const POSTS = [
   {
+    slug: "f5-big-ip-apm-cve-2026-145717",
+    title: "F5 BIG-IP APM (CVE-2026-145717): Remote Takeover of Remote-Access Gateways, Exploited Now",
+    description:
+      "A 9.8-rated flaw lets attackers run code on F5 BIG-IP Access Policy Manager boxes that have a VDI profile, with no login. F5 confirms attacks. Who's affected, which hotfix to install, and how to check for compromise.",
+    date: "2026-12-10",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "network"],
+    body: [
+      { type: "p", text: "F5 confirmed on December 9 that attackers are exploiting **CVE-2026-145717**, a remote code execution flaw in BIG-IP Access Policy Manager (APM), the module many companies use for VPN and remote desktop access. An attacker who can reach the device can run their own code on it without logging in. It is rated 9.8 out of 10 (CVSS 3.1), and CISA added it to its Known Exploited Vulnerabilities list the same day." },
+      { type: "p", text: "Remote-access gateways sit at the edge of the network and see everyone's logins, which makes them a favorite first foothold for ransomware crews and espionage groups." },
+
+      { type: "callout", tone: "warn", text: "F5 says a skilled attacker can erase their traces and that it is not possible to prove a device was not compromised. Collect evidence before you patch, and keep watching the device afterward." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**BIG-IP APM 21.1.0, 17.5.0 to 17.5.1, and 17.1.0 to 17.1.3**, but only when APM is provisioned with a **Virtual Desktop Infrastructure (VDI) profile**. VDI profiles are what publish remote desktops and apps (for example Citrix or VMware Horizon) through the gateway.",
+        "**Older versions** past F5's End of Technical Support weren't tested. Assume they're exposed.",
+        "**Not affected:** BIG-IP systems without APM, and APM setups with no VDI profile. Home users don't need to do anything.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The bug is an eval injection (CWE-95). Part of the VDI handling takes data from incoming traffic and ends up evaluating it as code, so a crafted request lets the attacker run commands inside the Traffic Management Microkernel, the engine that handles all the traffic flowing through the box. F5 says the flaw is in the data plane, so locking down the management interface alone does not protect you. It was reported by Magnus Stubman of Mandiant." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Find exposed devices", text: "Check every BIG-IP for APM and for any VDI profile. Start with the ones reachable from the internet." },
+        { title: "Collect evidence first", text: "Patching can wipe signs of an attack. Grab logs, a qkview and copies of startup scripts before you change anything. CISA's suggested target is to collect evidence and patch within 2 to 24 hours." },
+        { title: "Install F5's hotfix", text: "F5 has released engineering hotfixes for the 21.1.0, 17.5 and 17.1 branches. Pick the build that matches your version from F5's advisory." },
+        { title: "Can't patch today? Ask for the iRule", text: "F5 Support has an iRule mitigation that blocks the attack until you can install the hotfix." },
+        { title: "Treat doubtful devices as compromised", text: "If the evidence isn't clear, follow F5's incident response article K11438344 rather than calling it done after patching." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Changed startup scripts.** Compare the SHA-256 hashes of startup scripts against clean copies from the exact same build. CISA also recommends running the F5 System Scanner.",
+        "**Unexpected changes** to `wocplugin` or `wocplugin.startup.pre`, or to other system files.",
+        "**TMM crashes, Tcl errors or odd iControl log entries** around the same time as those file changes. A crash alone proves nothing.",
+        "**Outbound SSH sessions or strange DNS lookups** from the device in your DNS resolver and firewall logs.",
+        "F5 has not published attacker IP addresses, domains or file hashes.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Security Affairs", url: "https://securityaffairs.com/205132/security/u-s-cisa-adds-whatsapp-linux-kernel-microsoft-net-framework-f5-and-cisco-secure-email-gateway-flaws-to-its-known-exploited-vulnerabilities-catalog.html", note: "CISA KEV additions for December 9" },
+        { label: "ByteWire News", url: "https://bytewire.news/f5-warns-of-critical-big-ip-rce-actively-exploited-cisa-adds-to-kev/", note: "Affected versions, hotfix builds and forensic checks" },
+      ]},
+    ],
+  },
+  {
     slug: "nemesiis-cve-2026-142748-iis-aspnet",
     title: "NemesIIS (CVE-2026-142748): One Web Request Can Take Over a Windows Web Server",
     description:
