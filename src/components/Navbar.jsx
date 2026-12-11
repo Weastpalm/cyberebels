@@ -52,7 +52,8 @@ export default function Navbar() {
     || pathname.startsWith("/osint") || pathname.startsWith("/pentest") || pathname.startsWith("/learn")
     || ["/am-i-tracked", "/fingerprint", "/anti-detect", "/privacy", "/security-checkup", "/photo-metadata"].includes(pathname);
   const vpnActive = ["/best-vpns", "/quantum-vpn-tracker", "/privacy-tools", "/de-google"].includes(pathname);
-  const toolsActive = isTool && !vpnActive;
+  const defacementsActive = pathname.startsWith("/osint/defacements");
+  const toolsActive = isTool && !vpnActive && !defacementsActive;
   const guidesActive = pathname.startsWith("/guides") || pathname === "/self-defense";
   const blogActive = pathname.startsWith("/blog");
   const moreActive = ["/scam-alerts", "/glossary", "/about", "/merch", "/contact", "/disclaimer", "/privacy-policy"].includes(pathname);
@@ -71,6 +72,7 @@ export default function Navbar() {
           <Dropdown label="Tools" to="/tools" groups={TOOLS_GROUPS} active={toolsActive} />
           <TopLink to="/guides">Guides</TopLink>
           <TopLink to="/blog">Blog</TopLink>
+          <TopLink to="/osint/defacements">Defacements</TopLink>
           <Dropdown label="VPNs" to="/best-vpns" groups={VPN_GROUPS} active={vpnActive} />
           <Dropdown label="More" groups={MORE_GROUPS} active={moreActive} align="right" />
           <a href="https://www.ic3.gov/" target="_blank" rel="noopener noreferrer" title="Report cybercrime to the FBI's IC3" className="inline-flex items-center gap-1.5 rounded-md border border-danger/50 bg-danger/5 px-2.5 py-1.5 font-mono text-[12px] font-bold text-danger transition-colors hover:bg-danger/10">
@@ -100,6 +102,7 @@ export default function Navbar() {
                 {idx === 1 && (<>
                   <NavLink to="/guides" onClick={() => setOpen(false)} className={({ isActive }) => ["block border-b border-line/60 py-3.5 font-mono text-sm font-bold", isActive ? "text-brand" : "text-ink"].join(" ")}>Guides</NavLink>
                   <NavLink to="/blog" onClick={() => setOpen(false)} className={({ isActive }) => ["block border-b border-line/60 py-3.5 font-mono text-sm font-bold", isActive ? "text-brand" : "text-ink"].join(" ")}>Blog</NavLink>
+                  <NavLink to="/osint/defacements" onClick={() => setOpen(false)} className={({ isActive }) => ["block border-b border-line/60 py-3.5 font-mono text-sm font-bold", isActive ? "text-brand" : "text-ink"].join(" ")}>Defacements</NavLink>
                 </>)}
                 <details className="border-b border-line/60">
                   <summary className="flex cursor-pointer items-center justify-between py-3.5 font-mono text-sm font-bold text-ink">
