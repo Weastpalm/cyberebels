@@ -5,6 +5,81 @@ import { adminPending, adminAction, adminLive, listDefacements, REASONS, fmtDate
 
 const TOKEN_KEY = "deface-admin-token";
 
+const scanLink = (id) => `https://urlscan.io/result/${id}/`;
+
+// The urlscan result for a queue entry: did the page load, what it showed, the screenshot,
+// and the site's other scans (an earlier one may have caught the defacement before it was cleaned up).
+function ScanPanel({ token, p, scanId, onUse }) {
+  const [info, setInfo] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let stop = false, timer;
+    setErr("");
+    const t0 = setTimeout(async () => {
+      const r = await adminAction(token, { action: "scan-info", id: p.id, scan: scanId || "" });
+      if (stop) return;
+      if (!r.ok) { setErr(r.error || "Couldn't ask urlscan.io."); return; }
+      setInfo(r);
+      if (r.scan?.state === "pending" && tick < 18) timer = setTimeout(() => setTick((n) => n + 1), 10000);
+    }, 500);
+    return () => { stop = true; clearTimeout(t0); clearTimeout(timer); };
+  }, [token, p.id, scanId, tick]);
+
+  async function rescan() {
+    setBusy(true); setErr("");
+    const r = await adminAction(token, { action: "rescan", id: p.id });
+    setBusy(false);
+    if (!r.ok) return setErr(r.error || "Rescan failed.");
+    setTick(0); onUse(r.scanId);
+  }
+
+  const sc = info?.scan && info.scan.id === scanId ? info.scan : null;
+  return (
+    <div className="mt-3 rounded border border-line/60 p-3 font-mono text-xs">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="mono-label">urlscan result</span>
+        {scanId && <a href={scanLink(scanId)} target="_blank" rel="noopener noreferrer" className="link-accent">open on urlscan.io ↗</a>}
+        <button type="button" disabled={busy || info?.keySet === false} onClick={rescan} title={info?.keySet === false ? "Needs a urlscan API key" : "Submit a fresh scan of this URL"} className="btn-ghost ml-auto px-2 py-1 text-[11px]">{busy ? "Submitting…" : "Rescan"}</button>
+      </div>
+      {info?.scanError && !scanId && <p className="mt-2 text-danger">urlscan refused the scan when this was reported: {info.scanError}</p>}
+      {!scanId ? <p className="mt-2 text-faint">No scan attached.{info?.others?.length ? " Pick one of the site's scans below, or press Rescan." : " Press Rescan to scan it now."}</p>
+        : !sc ? <p className="mt-2 text-faint">{err ? "" : "Asking urlscan.io…"}</p>
+        : sc.state === "pending" ? <p className="mt-2 text-muted">urlscan is still scanning (or the scan isn't public yet). Checking again every 10 s…</p>
+        : sc.state === "failed" ? <p className="mt-2 text-danger">The page didn't load in this scan{sc.time ? ` (${fmtDate(sc.time)})` : ""}: {sc.error} It has nothing to mirror. Use an earlier scan below, press Rescan, or Publish without mirror.</p>
+        : <p className="mt-2 text-muted">
+            Loaded {sc.time ? fmtDate(sc.time) : ""} · HTTP {sc.status}{sc.title ? <> · <span className="text-ink">{sc.title}</span></> : null}
+            {sc.ip ? ` · ${sc.ip}` : ""}{sc.country ? ` · ${sc.country}` : ""}{sc.server ? ` · ${sc.server}` : ""}
+          </p>}
+      {err && <p className="mt-2 text-danger">{err}</p>}
+      {sc?.state === "ok" && (
+        <a key={scanId} href={scanLink(scanId)} target="_blank" rel="noopener noreferrer" className="mt-2 block overflow-hidden rounded border border-line/60 bg-black">
+          <img src={`https://urlscan.io/screenshots/${scanId}.png`} alt={`urlscan.io screenshot of ${p.domain}`} loading="lazy" referrerPolicy="no-referrer"
+            className="block max-h-[28rem] w-full object-contain object-top" onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }} />
+        </a>
+      )}
+      {info?.others?.length > 0 && (
+        <div className="mt-3">
+          <p className="text-faint">Other urlscan scans of this site:</p>
+          <div className="mt-1 divide-y divide-line/60">
+            {info.others.map((o) => (
+              <div key={o.id} className="flex flex-wrap items-center gap-2 py-1">
+                <span className="text-faint">{o.time ? fmtDate(o.time) : "?"}</span>
+                <span className={o.failed ? "text-danger" : o.defaced ? "text-warn" : "text-muted"}>{o.failed ? "didn't load" : `HTTP ${o.status}`}</span>
+                <span className="min-w-0 flex-1 truncate text-ink" title={o.url || ""}>{o.title || o.url || ""}</span>
+                {o.defaced && <span className="chip border-warn/50 text-warn">looks defaced</span>}
+                <a href={scanLink(o.id)} target="_blank" rel="noopener noreferrer" className="link-accent">view ↗</a>
+                <button type="button" disabled={o.id === scanId} onClick={() => onUse(o.id)} className="btn-ghost px-2 py-0.5 text-[11px]">{o.id === scanId ? "in use" : "Use"}</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PendingCard({ p, token, onDone }) {
   const [f, setF] = useState({ attacker: p.attacker, team: p.team || "", reason: p.reason || "Not stated", scan: p.scanId ? `https://urlscan.io/result/${p.scanId}/` : "" });
   const [msg, setMsg] = useState(null);
@@ -50,18 +125,7 @@ function PendingCard({ p, token, onDone }) {
           ? <>The crawler saved a copy of the page; approving publishes it as the mirror. <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">urlscan scans ↗</a></>
           : <>No fresh scan (no urlscan key). <a href={`https://urlscan.io/search/#page.domain:${encodeURIComponent(p.domain)}`} target="_blank" rel="noopener noreferrer" className="link-accent">Look at existing scans ↗</a></>}
       </p>
-      {shotId && (
-        <a key={shotId} href={`https://urlscan.io/result/${shotId}/`} target="_blank" rel="noopener noreferrer" className="mt-3 block overflow-hidden rounded border border-line/60 bg-black">
-          <img
-            src={`https://urlscan.io/screenshots/${shotId}.png`}
-            alt={`urlscan.io screenshot of ${p.domain}`}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="block max-h-[28rem] w-full object-contain object-top"
-            onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }}
-          />
-        </a>
-      )}
+      {p.auto?.source !== "test" && <ScanPanel token={token} p={p} scanId={shotId} onUse={(id) => setF((x) => ({ ...x, scan: scanLink(id) }))} />}
       <div className="mt-3 grid gap-2 sm:grid-cols-4">
         <input className="field py-2" value={f.attacker} onChange={set("attacker")} aria-label="Attacker" />
         <input className="field py-2" value={f.team} onChange={set("team")} placeholder="Team" aria-label="Team" />
