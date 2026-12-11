@@ -1,0 +1,286 @@
+// Gov defacement watch: finds defaced government sites and puts them in the
+// Defacement Archive review queue, then sends a push/email alert.
+//
+// Two sources, run by netlify/functions/deface-watch.js every 15 minutes:
+//  1. urlscan.io search: recent scans (by anyone) of government pages whose title reads
+//     like a defacement ("Hacked by …"). Catches defaced sub-pages too, as long as
+//     somebody has scanned them.
+//  2. Crawl: the homepage of every US .gov domain in CISA's public list
+//     (github.com/cisagov/dotgov-data), a slice per run, so the whole list is
+//     checked about once a day. A crawl can only see homepages: a defacement
+//     dropped on a hidden path (like /b0yz.html) is only found through source 1
+//     or a report sent in through the notify form.
+//
+// Blobs (store "defacements"): watch/state, watch/domains, watch/seen, watch/settings,
+// watch/budget/<day>, pending/<id> (queue entries), pdom/<id> (crawled page copy).
+// This file has no imports so it can be tested with plain node.
+
+export const DOTGOV_CSV = "https://raw.githubusercontent.com/cisagov/dotgov-data/main/current-full.csv";
+const US = "https://urlscan.io";
+const UA = "Mozilla/5.0 (compatible; CyberebelsDefacementWatch/1.0; +https://cyberebels.com/osint/defacements)";
+const CHUNK = 250;            // homepages per run
+const CONCURRENCY = 60;
+const PAGE_TIMEOUT = 6000;
+const MAX_READ = 160 * 1024;  // bytes read per homepage
+const DAILY_CAP = 60;         // new detections per day (keeps a false-positive storm small)
+const SEEN_DAYS = 45;
+const MAX_PENDING = 300;
+
+// Government hostnames: .gov, .mil, and country-code forms such as .gov.uk, .gob.mx,
+// .go.id, .gouv.fr, .mil.id.
+const GOV_RE = /(^|\.)(gov|mil)(\.[a-z]{2})?$|(^|\.)(gob|gouv|go|govt|mil)\.[a-z]{2}$/i;
+export const isGovHost = (h) => GOV_RE.test(String(h || "").toLowerCase().replace(/\.$/, ""));
+
+// ---------- detection ----------
+const SIGN = /(?:h[a4]ck[e3]d|d[e3]f[a4]c[e3]d|pwn[e3]d|0wn[e3]d)\s*(?:by|8y)\s*[:\-–—]?\s*([^\n<|]{1,60})/i;
+const TITLE_ONLY = /^\s*(?:hacked|defaced|h4ck3d)\b/i;
+const NAME_CHARS = /[^\p{L}\p{N} ._\-@#!$*+~'|]/gu;
+
+function decodeEntities(s) {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => safeChar(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => safeChar(Number(d)))
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+}
+function safeChar(n) { try { return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ""; } catch { return ""; } }
+
+export function cleanAttacker(raw) {
+  const s = decodeEntities(String(raw || ""))
+    .replace(/\s+[-–—|:].*$/, "")      // "Hacked by X – Site name" -> "X"
+    .replace(NAME_CHARS, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+  return s || "Unknown";
+}
+
+export function titleOf(html) {
+  const m = String(html || "").match(/<title[^>]*>([\s\S]{0,400}?)<\/title>/i);
+  return m ? decodeEntities(m[1]).replace(/\s+/g, " ").trim().slice(0, 200) : "";
+}
+
+export function visibleText(html) {
+  return decodeEntities(String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " "))
+    .replace(/\s+/g, " ").trim();
+}
+
+// Returns { title, attacker } when the page looks defaced, else null.
+// The title is trusted on its own. Body text only counts on a short page, so a news
+// article on a real site that mentions "hacked by" doesn't trigger it.
+export function detect(html) {
+  const title = titleOf(html);
+  let m = title.match(SIGN);
+  if (m) return { title, attacker: cleanAttacker(m[1]) };
+  if (TITLE_ONLY.test(title)) return { title, attacker: "Unknown" };
+  const text = visibleText(html);
+  if (text.length <= 3000 && (m = text.match(SIGN))) return { title, attacker: cleanAttacker(m[1]) };
+  return null;
+}
+
+export function parseDomains(csv) {
+  const out = [];
+  for (const line of String(csv).split(/\r?\n/).slice(1)) {
+    const d = line.split(",")[0].trim().toLowerCase();
+    if (/^[a-z0-9.-]+\.gov$/.test(d)) out.push(d);
+  }
+  return [...new Set(out)];
+}
+
+function normUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host.includes(".") || /^[\d.]+$/.test(host) || host.includes(":")) return null;
+  u.hash = "";
+  return { url: u.toString().slice(0, 300), domain: host.replace(/^www\./, ""), homepage: u.pathname === "/" && !u.search };
+}
+
+// ---------- fetch helpers ----------
+async function fetchT(url, opts = {}, ms = 9000) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
+}
+async function readCapped(res, max) {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks = []; let n = 0;
+  try {
+    while (n < max) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); n += value.length;
+    }
+  } finally { try { await reader.cancel(); } catch {} }
+  const buf = new Uint8Array(Math.min(n, max)); let o = 0;
+  for (const c of chunks) { const part = c.subarray(0, buf.length - o); buf.set(part, o); o += part.length; if (o >= buf.length) break; }
+  return new TextDecoder("utf-8", { fatal: false }).decode(buf);
+}
+async function pool(items, n, fn, deadline) {
+  let i = 0;
+  const work = async () => { while (i < items.length && Date.now() < deadline) { const it = items[i++]; await fn(it); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, work));
+  return i;
+}
+
+// ---------- sources ----------
+const US_QUERY = 'page.title:("hacked by" OR "defaced by" OR "h4ck3d" OR "pwned by" OR hacked OR defaced) AND date:>now-3d';
+
+export async function urlscanSource() {
+  const headers = { "User-Agent": UA };
+  if (process.env.URLSCAN_API_KEY) headers["API-Key"] = process.env.URLSCAN_API_KEY;
+  const r = await fetchT(`${US}/api/v1/search/?q=${encodeURIComponent(US_QUERY)}&size=100`, { headers }, 9000);
+  if (!r.ok) throw new Error(`urlscan search returned ${r.status}`);
+  const d = await r.json();
+  const hits = [];
+  for (const x of d.results || []) {
+    const p = x.page || {};
+    if (!isGovHost(p.domain)) continue;
+    const t = decodeEntities(String(p.title || "")).replace(/\s+/g, " ").trim().slice(0, 200);
+    const m = t.match(SIGN);
+    if (!m && !TITLE_ONLY.test(t)) continue;
+    hits.push({ url: p.url || x.task?.url, title: t, attacker: m ? cleanAttacker(m[1]) : "Unknown", scanId: x._id || null, source: "urlscan", seenAt: x.task?.time || null });
+  }
+  return { results: (d.results || []).length, hits };
+}
+
+async function checkHomepage(domain) {
+  // One timer covers the request and the body read, so a slow server can't stall the run.
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), PAGE_TIMEOUT);
+  try {
+    const r = await fetch(`https://${domain}/`, { headers: { "User-Agent": UA, Accept: "text/html,*/*;q=0.5" }, redirect: "follow", signal: ctrl.signal });
+    const type = r.headers.get("content-type") || "";
+    if (!r.ok || (type && !/html|text\/plain/i.test(type))) { try { await r.body?.cancel(); } catch {} return { ok: r.ok }; }
+    const html = await readCapped(r, MAX_READ);
+    const hit = detect(html);
+    return { ok: true, hit: hit && { url: r.url || `https://${domain}/`, ...hit, source: "crawl", html } };
+  } catch { return { ok: false }; } finally { clearTimeout(t); }
+}
+
+// ---------- notifications (ntfy.sh: phone/desktop push, optional email) ----------
+export const TOPIC_RE = /^[A-Za-z0-9_-]{12,64}$/;
+export const EMAIL_RE = /^[^\s@<>()",;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+const ascii = (s) => String(s).replace(/[^\x20-\x7e]/g, "?").slice(0, 200);
+
+export async function sendAlert(settings, hits, reviewUrl) {
+  if (!settings?.ntfy || !TOPIC_RE.test(settings.ntfy) || !hits.length) return false;
+  const first = hits[0];
+  const title = hits.length === 1 ? `Defaced: ${first.domain}` : `${hits.length} defaced government sites`;
+  const body = hits.slice(0, 10).map((h) => `${h.url}\n  ${h.title || "(no title)"} · ${h.attacker} · via ${h.source}`).join("\n")
+    + (hits.length > 10 ? `\n…and ${hits.length - 10} more` : "")
+    + "\n\nReview queue: " + reviewUrl;
+  const headers = { Title: ascii(title), Tags: "rotating_light", Priority: "high", Click: reviewUrl };
+  if (settings.email && EMAIL_RE.test(settings.email)) headers.Email = settings.email;
+  try {
+    const r = await fetchT(`https://ntfy.sh/${settings.ntfy}`, { method: "POST", headers, body }, 8000);
+    return r.ok;
+  } catch { return false; }
+}
+
+// ---------- the run ----------
+const day = () => new Date().toISOString().slice(0, 10);
+
+async function loadDomains(s, state) {
+  const cached = await s.get("watch/domains", { type: "json" });
+  if (cached && Date.now() - Date.parse(cached.at) < 24 * 3600e3 && cached.list?.length) return cached.list;
+  try {
+    const r = await fetchT(DOTGOV_CSV, { headers: { "User-Agent": UA } }, 12000);
+    if (!r.ok) throw new Error(String(r.status));
+    const list = parseDomains(await r.text());
+    if (list.length > 1000) {
+      await s.setJSON("watch/domains", { at: new Date().toISOString(), list });
+      state.listAt = new Date().toISOString();
+      return list;
+    }
+  } catch (e) { state.listError = String(e.message || e); }
+  return cached?.list || [];
+}
+
+async function addToQueue(s, hit, submitScan) {
+  const u = normUrl(hit.url);
+  if (!u) return null;
+  const { blobs } = await s.list({ prefix: "pending/" });
+  if (blobs.length >= MAX_PENDING) return null;
+  const pending = (await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))).filter(Boolean);
+  if (pending.some((p) => p.url === u.url)) return null;
+  const live = (await s.get("index", { type: "json" })) || [];
+  if (live.some((e) => e.url === u.url)) return null;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const entry = {
+    id, ...u, attacker: hit.attacker || "Unknown", team: "", reason: "Not stated",
+    submittedAt: new Date().toISOString(),
+    scanId: hit.scanId || (submitScan ? await submitScan(u.url) : null),
+    auto: { source: hit.source, title: hit.title || "", seenAt: hit.seenAt || null },
+  };
+  if (hit.html) await s.set(`pdom/${id}`, hit.html);
+  await s.setJSON(`pending/${id}`, entry);
+  return entry;
+}
+
+// opts: { budgetMs, crawl (bool), submitScan (fn|undefined), reviewUrl }
+export async function runWatch(s, opts = {}) {
+  const started = Date.now();
+  const deadline = started + (opts.budgetMs || 24000);
+  const state = (await s.get("watch/state", { type: "json" })) || { cursor: 0, recent: [] };
+  const seen = (await s.get("watch/seen", { type: "json" })) || {};
+  const run = { at: new Date().toISOString(), urlscan: null, crawl: null, added: 0 };
+  const found = [];
+
+  try {
+    const u = await urlscanSource();
+    run.urlscan = { results: u.results, hits: u.hits.length };
+    found.push(...u.hits);
+  } catch (e) { run.urlscan = { error: String(e.message || e) }; }
+
+  if (opts.crawl !== false && Date.now() < deadline - 4000) {
+    const list = await loadDomains(s, state);
+    state.listSize = list.length;
+    if (list.length) {
+      const start = (state.cursor || 0) % list.length;
+      const slice = list.slice(start, start + CHUNK);
+      let ok = 0;
+      const crawlHits = [];
+      const done = await pool(slice, CONCURRENCY, async (d) => {
+        const r = await checkHomepage(d);
+        if (r.ok) ok++;
+        if (r.hit) crawlHits.push(r.hit);
+      }, deadline - 2500);
+      state.cursor = (start + done) % list.length;
+      if (state.cursor < start || start + done >= list.length) state.passes = (state.passes || 0) + 1;
+      run.crawl = { checked: done, reachable: ok, hits: crawlHits.length, from: slice[0], to: slice[done - 1] };
+      found.push(...crawlHits);
+    }
+  }
+
+  // New detections only, within today's cap.
+  const fresh = [];
+  const budgetKey = `watch/budget/${day()}`;
+  let used = Number(await s.get(budgetKey)) || 0;
+  for (const h of found) {
+    const key = String(h.url || "").replace(/#.*$/, "");
+    if (!key || seen[key]) continue;
+    seen[key] = run.at;
+    if (used >= DAILY_CAP) continue;
+    const entry = await addToQueue(s, h, opts.submitScan);
+    if (entry) { used++; fresh.push({ ...h, html: undefined, id: entry.id, domain: entry.domain }); }
+  }
+  if (fresh.length) await s.set(budgetKey, String(used));
+  run.added = fresh.length;
+
+  // Forget old URLs so a site defaced again later is reported again.
+  const cutoff = Date.now() - SEEN_DAYS * 864e5;
+  for (const k of Object.keys(seen)) if (Date.parse(seen[k]) < cutoff) delete seen[k];
+
+  if (fresh.length) {
+    const settings = await s.get("watch/settings", { type: "json" });
+    run.alerted = await sendAlert(settings, fresh, opts.reviewUrl || "https://cyberebels.com/osint/defacements/review");
+  }
+  state.lastRun = run;
+  state.recent = [...fresh.map(({ url, domain, title, attacker, source }) => ({ url, domain, title, attacker, source, at: run.at })), ...(state.recent || [])].slice(0, 25);
+  run.ms = Date.now() - started;
+  await s.setJSON("watch/seen", seen);
+  await s.setJSON("watch/state", state);
+  return { run, fresh };
+}

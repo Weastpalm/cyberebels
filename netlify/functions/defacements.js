@@ -10,6 +10,9 @@
 //   POST /api/defacements  {action:"approve", id, scan?, force?}   capture mirror + publish
 //   POST /api/defacements  {action:"reject", id}                   drop from the queue
 //   POST /api/defacements  {action:"delete", id}                   unpublish an approved entry
+//   POST /api/defacements  {action:"watch-settings", ntfy, email}  alert settings for the gov watch
+//   POST /api/defacements  {action:"watch-test"}                   send a test alert
+//   POST /api/defacements  {action:"watch-run"}                    run a short watch pass now
 //
 // Mirrors come from urlscan.io. With URLSCAN_API_KEY set, every notify triggers a fresh
 // unlisted scan. Without it, approval uses the newest public urlscan scan of the domain
@@ -20,6 +23,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { blockedOrigin } from "./_guard.js";
+import { runWatch, sendAlert, TOPIC_RE, EMAIL_RE } from "./lib/watch.js";
 
 export const config = {
   path: "/api/defacements",
@@ -102,7 +106,7 @@ async function fetchT(url, opts = {}, ms = 9000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ctrl.signal }); } finally { clearTimeout(t); }
 }
-async function submitScan(url) {
+export async function submitScan(url) {
   if (!process.env.URLSCAN_API_KEY) return null;
   try {
     const r = await fetchT(`${US}/api/v1/scan/`, {
@@ -217,7 +221,8 @@ export default async (req) => {
         const { blobs } = await s.list({ prefix: "pending/" });
         const items = (await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))).filter(Boolean);
         items.sort((a, b) => (b.submittedAt || "").localeCompare(a.submittedAt || ""));
-        return json(200, { items, urlscanKey: Boolean(process.env.URLSCAN_API_KEY) });
+        const [watch, watchSettings] = await Promise.all([s.get("watch/state", { type: "json" }), s.get("watch/settings", { type: "json" })]);
+        return json(200, { items, urlscanKey: Boolean(process.env.URLSCAN_API_KEY), watch: watch || null, watchSettings: watchSettings || {} });
       }
 
       const items = await readIndex(s);
@@ -232,10 +237,33 @@ export default async (req) => {
     // ----- admin actions -----
     if (body.action) {
       if (!isAdmin(req)) return json(401, { error: "Wrong or missing admin token." });
+
+      // ----- gov watch -----
+      const reviewUrl = `${process.env.SITE_ORIGIN || process.env.URL || new URL(req.url).origin}/osint/defacements/review`;
+      if (body.action === "watch-settings") {
+        const ntfy = typeof body.ntfy === "string" ? body.ntfy.trim() : "";
+        const email = typeof body.email === "string" ? body.email.trim() : "";
+        if (ntfy && !TOPIC_RE.test(ntfy)) return json(400, { error: "The topic must be 12 to 64 letters, numbers, - or _." });
+        if (email && !EMAIL_RE.test(email)) return json(400, { error: "That email address doesn't look right." });
+        if (email && !ntfy) return json(400, { error: "Email alerts are sent through ntfy, so a topic is needed too." });
+        await s.setJSON("watch/settings", { ntfy, email });
+        return json(200, { ok: true });
+      }
+      if (body.action === "watch-test") {
+        const settings = await s.get("watch/settings", { type: "json" });
+        if (!settings?.ntfy) return json(400, { error: "Save a topic first." });
+        const ok = await sendAlert(settings, [{ url: "https://example.gov/test", domain: "example.gov", title: "Test alert from the Defacement Archive", attacker: "nobody", source: "test" }], reviewUrl);
+        return ok ? json(200, { ok: true }) : json(502, { error: "ntfy.sh didn't accept the alert. Try again in a minute." });
+      }
+      if (body.action === "watch-run") {
+        const { run } = await runWatch(s, { budgetMs: 6500, submitScan, reviewUrl });
+        return json(200, { ok: true, run });
+      }
+
       if (!okId(body.id)) return json(400, { error: "Bad id." });
 
       if (body.action === "reject") {
-        await s.delete(`pending/${body.id}`);
+        await Promise.all([s.delete(`pending/${body.id}`), s.delete(`pdom/${body.id}`)]);
         return json(200, { ok: true });
       }
 
@@ -250,11 +278,12 @@ export default async (req) => {
         const entry = await s.get(`pending/${body.id}`, { type: "json" });
         if (!entry) return json(404, { error: "Not in the review queue." });
         const scan = scanIdFrom(body.scan) || entry.scanId || (await latestScan(entry.domain));
+        const own = await s.get(`pdom/${entry.id}`, { type: "text" }); // page copy saved by the gov watch crawl
         let cap = null;
         if (scan) {
           try { cap = await capture(scan); } catch (e) { if (!body.force) return json(502, { error: String(e.message || e) }); }
           if (!cap && !body.force) return json(202, { error: "The urlscan.io capture isn't finished yet. Try again in a minute.", scan });
-        } else if (!body.force) {
+        } else if (!body.force && !own) {
           return json(404, { error: "No urlscan.io capture found for this domain. Paste a scan link, or publish without a mirror." });
         }
         const live = {
@@ -265,14 +294,15 @@ export default async (req) => {
           submittedAt: entry.submittedAt, approvedAt: new Date().toISOString(),
           scanId: scan || null, scannedAt: cap?.scannedAt || null,
           ip: cap?.ip || null, country: cap?.country || null, server: cap?.server || null,
-          network: cap?.network || null, title: cap?.title || null,
-          mirror: { shot: Boolean(cap?.shot), dom: Boolean(cap?.dom) },
+          network: cap?.network || null, title: cap?.title || entry.auto?.title || null,
+          mirror: { shot: Boolean(cap?.shot), dom: Boolean(cap?.dom || own) },
         };
+        if (!cap?.dom && own) cap = { ...(cap || {}), dom: own };
         if (cap?.shot) await s.set(`shot/${entry.id}`, cap.shot);
         if (cap?.dom) await s.set(`dom/${entry.id}`, sanitizeDom(cap.dom));
         const list = await readIndex(s);
         await writeIndex(s, [live, ...list.filter((e) => e.id !== live.id)]);
-        await s.delete(`pending/${entry.id}`);
+        await Promise.all([s.delete(`pending/${entry.id}`), s.delete(`pdom/${entry.id}`)]);
         return json(200, { ok: true, item: live });
       }
       return json(400, { error: "Unknown action." });
