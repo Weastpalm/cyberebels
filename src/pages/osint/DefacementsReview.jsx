@@ -85,10 +85,10 @@ function Bar({ value, className = "" }) {
   );
 }
 
-// Next scheduled run: the cron is "0 */4 * * *" (UTC).
+// Next scheduled run: the cron is "0 * * * *" (UTC), on the hour.
 function nextRun(now = new Date()) {
   const d = new Date(now); d.setUTCMinutes(0, 0, 0);
-  d.setUTCHours(Math.floor(d.getUTCHours() / 4) * 4 + 4);
+  d.setUTCHours(d.getUTCHours() + 1);
   return d;
 }
 const PHASES = { starting: "Starting", urlscan: "Searching urlscan.io", "watch list": "Checking the watch list", crawl: "Crawling", done: "Finished" };
@@ -236,7 +236,7 @@ function WatchPanel({ token, watch, settings, onRan }) {
     <div className="panel mt-6 p-5">
       <p className="mono-label">// gov watch</p>
       <p className="mt-2 text-sm text-muted">
-        Every 4 hours the site checks urlscan.io for government pages titled like a defacement
+        Every hour the site checks urlscan.io for government pages titled like a defacement
         ("Hacked by …") and crawls a slice of the {watch?.listSize ? watch.listSize.toLocaleString() : "~17,000"} US
         .gov domains in CISA's list plus their subdomains from certificate logs (https, falling back to http), picking up
         where the last run stopped. Sites on the watch list below are checked every run. Hits land in this queue and send an alert.
@@ -247,7 +247,7 @@ function WatchPanel({ token, watch, settings, onRan }) {
           {last.crawl && <span>Crawl: {last.crawl.checked} sites ({last.crawl.reachable} answered), {last.crawl.hits} hit(s) · {rotation.toLocaleString()} hosts in rotation · position {pct}% · full passes {watch.passes || 0}</span>}
           {watch.subsLookedUp > 0 && <span>Subdomains looked up for {watch.subsLookedUp.toLocaleString()} of {(watch.listSize || 0).toLocaleString()} .gov domains so far</span>}
           {last.extra && <span>Watch list: {last.extra.checked} checked, {last.extra.hits} hit(s)</span>}
-        </> : <span>Hasn't run yet. It runs on the live site every 4 hours (00:00, 04:00, 08:00… UTC), or press Run now.</span>}
+        </> : <span>Hasn't run yet. It runs on the live site every hour, on the hour (UTC), or press Run now.</span>}
       </div>
       <WatchProgress token={token} watch={watch} fast={busy === "watch-run"} />
       {watch?.recent?.length > 0 && (

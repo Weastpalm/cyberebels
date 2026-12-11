@@ -1,7 +1,7 @@
 // Gov defacement watch: finds defaced government sites and puts them in the
 // Defacement Archive review queue, then sends a push/email alert.
 //
-// Three sources, run by netlify/functions/deface-watch.js every 4 hours:
+// Three sources, run by netlify/functions/deface-watch.js every hour:
 //  1. urlscan.io search: recent scans (by anyone) of government pages whose title reads
 //     like a defacement ("Hacked by …"). Catches defaced sub-pages too, as long as
 //     somebody has scanned them.
