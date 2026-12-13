@@ -104,9 +104,24 @@ export default function AmITracked() {
     return () => { cancelled = true; };
   }, []);
 
+  // Rendered in both states: the pre-rendered HTML that search engines read
+  // is the loading state, so it must carry the title, description and H1.
+  const seo = (
+    <Seo
+      path="/am-i-tracked"
+      title="Am I Being Tracked? Live Privacy Report"
+      description="Run a free, live report on what every website sees the moment you connect: your IP, location, ISP, WebRTC leaks, and an honest privacy score. Runs entirely in your browser."
+      keywords="am i being tracked, what is my IP, privacy test, webrtc leak test, browser privacy check"
+    />
+  );
+
   if (state.loading) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-[1440px] flex-col items-center justify-center px-4 text-center">
+        {seo}
+        <h1 className="mb-4 font-mono text-3xl font-extrabold tracking-tight sm:text-5xl">
+          Am I Being <span className="text-danger">Tracked?</span>
+        </h1>
         <div className="font-mono text-brand">
           <span className="animate-pulse">scanning your connection…</span>
         </div>
@@ -123,12 +138,7 @@ export default function AmITracked() {
 
   return (
     <div className="surveil-grid">
-      <Seo
-        path="/am-i-tracked"
-        title="Am I Being Tracked? Live Privacy Report"
-        description="Run a free, live report on what every website sees the moment you connect: your IP, location, ISP, WebRTC leaks, and an honest privacy score. Runs entirely in your browser."
-        keywords="am i being tracked, what is my IP, privacy test, webrtc leak test, browser privacy check"
-      />
+      {seo}
       <header className="mx-auto max-w-[1440px] px-4 pb-6 pt-14">
         <p className="mono-label mb-3">// live trace · runs in your browser</p>
         <h1 className="font-mono text-3xl font-extrabold tracking-tight sm:text-5xl">

@@ -36,9 +36,24 @@ export default function Fingerprint() {
     return () => { cancelled = true; };
   }, []);
 
+  // Rendered in both states: the pre-rendered HTML that search engines read
+  // is the loading state, so it must carry the title, description and H1.
+  const seo = (
+    <Seo
+      path="/fingerprint"
+      title="Browser Fingerprint Test"
+      description="See your unique browser fingerprint — canvas, WebGL, audio, fonts and more — and roughly how identifiable you are across the web with no cookies needed."
+      keywords="browser fingerprint, fingerprint test, canvas fingerprint, am i unique, device fingerprint, anti-fingerprinting"
+    />
+  );
+
   if (!fp) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-[1440px] flex-col items-center justify-center px-4 text-center">
+        {seo}
+        <h1 className="mb-4 font-mono text-3xl font-extrabold tracking-tight sm:text-5xl">
+          Your Browser <span className="text-brand">Fingerprint</span>
+        </h1>
         <span className="animate-pulse font-mono text-brand">computing your fingerprint…</span>
         <p className="mt-3 text-sm text-faint">Drawing to canvas, probing WebGL & audio. All local.</p>
       </div>
@@ -47,12 +62,7 @@ export default function Fingerprint() {
 
   return (
     <div className="surveil-grid">
-      <Seo
-        path="/fingerprint"
-        title="Browser Fingerprint Test"
-        description="See your unique browser fingerprint — canvas, WebGL, audio, fonts and more — and roughly how identifiable you are across the web with no cookies needed."
-        keywords="browser fingerprint, fingerprint test, canvas fingerprint, am i unique, device fingerprint, anti-fingerprinting"
-      />
+      {seo}
       <header className="mx-auto max-w-[1440px] px-4 pb-6 pt-14">
         <p className="mono-label mb-3">// canvas · webgl · audio · fonts</p>
         <h1 className="font-mono text-3xl font-extrabold tracking-tight sm:text-5xl">
