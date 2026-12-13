@@ -17,3 +17,10 @@ export function absUrl(path = "/") {
   return SITE_URL + (path === "/" ? "" : path);
 }
 export const SITE_X_URL = "https://x.com/cyberebels";
+export const SITE_INSTAGRAM_URL = "https://www.instagram.com/cyberebels/";
+
+// Other spellings people search for. Used as schema.org alternateName so
+// search engines connect "Cyberebels" / "CybeRebels" to this site.
+export const SITE_ALT_NAMES = ["Cyberebels", "CybeRebels", "cyberebels.com"];
+// Every official profile, for schema.org sameAs (add new accounts here).
+export const SITE_SAME_AS = [SITE_X_URL, SITE_INSTAGRAM_URL];

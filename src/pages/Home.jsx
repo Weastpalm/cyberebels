@@ -8,7 +8,7 @@ import Logo from "../components/Logo.jsx";
 import BrandLogo from "../components/BrandLogo.jsx";
 import { getIpInfo, getBrowserInfo, getOsInfo, getEnvSignals } from "../lib/detect.js";
 import { useTheme } from "../lib/theme.jsx";
-import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "../lib/site.js";
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_ALT_NAMES, SITE_SAME_AS } from "../lib/site.js";
 
 const ic = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" };
 const IconRadar = () => (<svg {...ic} aria-hidden="true"><path d="M12 12 19 5" /><path d="M4 12a8 8 0 1 0 8-8" /><path d="M7.5 12a4.5 4.5 0 1 0 4.5-4.5" /><circle cx="12" cy="12" r="1" /></svg>);
@@ -168,6 +168,7 @@ export default function Home() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
+    alternateName: SITE_ALT_NAMES,
     url: SITE_URL,
     description: SITE_DESCRIPTION,
     potentialAction: {
@@ -177,9 +178,19 @@ export default function Home() {
     },
   };
 
+  const orgLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_NAME,
+    alternateName: SITE_ALT_NAMES,
+    url: SITE_URL,
+    logo: `${SITE_URL}/icon-512.png`,
+    sameAs: SITE_SAME_AS,
+  };
+
   return (
     <div className="surveil-grid">
-      <Seo path="/" jsonLd={websiteLd} />
+      <Seo path="/" jsonLd={[websiteLd, orgLd]} />
 
       {/* ============================== HERO ============================== */}
       <section className="relative overflow-hidden">

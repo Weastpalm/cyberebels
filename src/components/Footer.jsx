@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import { SHOP_URL } from "../data/merch.js";
-import { SITE_X_URL } from "../lib/site.js";
+import { SITE_X_URL, SITE_INSTAGRAM_URL } from "../lib/site.js";
 
 const COLUMNS = [
   { heading: "Tools", links: [["/tools", "All tools"], ["/osint/recon", "Threat Lookup"], ["/security-checkup", "Security Checkup"], ["/am-i-tracked", "Am I Tracked?"], ["/photo-metadata", "Photo Metadata"]] },
@@ -35,6 +35,7 @@ export default function Footer() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <a href={SITE_X_URL} target="_blank" rel="noopener" className="btn-ghost px-3 py-1.5 text-xs">Follow @cyberebels on X ↗</a>
+              <a href={SITE_INSTAGRAM_URL} target="_blank" rel="noopener" className="btn-ghost px-3 py-1.5 text-xs">@cyberebels on Instagram ↗</a>
               <a href={SHOP_URL} target="_blank" rel="noopener" className="btn-ghost px-3 py-1.5 text-xs">Shop merch ↗</a>
             </div>
           </div>

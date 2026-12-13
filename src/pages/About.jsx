@@ -1,14 +1,17 @@
 import { Link } from "react-router-dom";
 import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
-import { SITE_URL, SITE_NAME } from "../lib/site.js";
+import { SITE_URL, SITE_NAME, SITE_ALT_NAMES, SITE_SAME_AS } from "../lib/site.js";
 
 export default function About() {
   const orgLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: SITE_NAME,
+    alternateName: SITE_ALT_NAMES,
     url: SITE_URL,
+    logo: `${SITE_URL}/icon-512.png`,
+    sameAs: SITE_SAME_AS,
     description:
       "CybeRebels publishes free privacy tools and plain-English guides that help everyday people understand online tracking and take back control of their data.",
   };
