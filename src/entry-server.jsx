@@ -5,12 +5,12 @@ import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { HelmetProvider } from "react-helmet-async";
 import { ThemeProvider } from "./lib/theme.jsx";
-import App from "./App.jsx";
+import App, { preloadAllRoutes } from "./App.jsx";
 import { allRoutes } from "./routes.js";
 
 import { POSTS } from "./data/posts.js";
 
-export { allRoutes, POSTS };
+export { allRoutes, POSTS, preloadAllRoutes };
 
 export function render(url) {
   const helmetContext = {};
