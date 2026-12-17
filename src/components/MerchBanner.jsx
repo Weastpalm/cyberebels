@@ -8,7 +8,7 @@ export default function MerchBanner({ className = "" }) {
     <div className={"panel flex flex-col items-center gap-4 overflow-hidden p-5 sm:flex-row sm:p-6 " + className}>
       <div className="flex flex-none -space-x-4">
         {pics.map((m) => (
-          <img key={m.name} src={m.image} alt={m.name} width="72" height="96" loading="lazy" className="h-24 w-[72px] rounded-lg border border-line bg-elevated object-cover shadow-glow" />
+          <img key={m.name} src={m.thumb || m.image} alt={m.name} width="72" height="96" loading="lazy" decoding="async" className="h-24 w-[72px] rounded-lg border border-line bg-elevated object-cover shadow-glow" />
         ))}
       </div>
       <div className="flex-1 text-center sm:text-left">

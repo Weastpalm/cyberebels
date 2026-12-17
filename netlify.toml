@@ -20,3 +20,10 @@
   from = "/*"
   to = "/spa.html"
   status = 200
+
+# Built JS/CSS/fonts have a content hash in the file name, so they can be
+# cached for a year; a new deploy gets new names.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

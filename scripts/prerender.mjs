@@ -17,9 +17,11 @@ const dist = path.join(root, "dist");
 const ssrDir = path.join(root, "dist-ssr");
 const SITE_URL = "https://cyberebels.com";
 
-const { render, allRoutes, POSTS } = await import(
+const { render, allRoutes, POSTS, preloadAllRoutes } = await import(
   pathToFileURL(path.join(ssrDir, "entry-server.js")).href
 );
+// Pages are code-split; load them all so renderToString gets real HTML.
+await preloadAllRoutes();
 const routes = allRoutes();
 
 // ---- 0. Guard: every static <Route> in App.jsx must be in src/routes.js

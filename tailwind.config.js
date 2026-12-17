@@ -21,8 +21,8 @@ export default {
         faint: v("--c-faint"),
       },
       fontFamily: {
-        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
-        sans: ['"Inter"', "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ['"JetBrains Mono Variable"', '"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+        sans: ['"Inter Variable"', '"Inter"', "ui-sans-serif", "system-ui", "sans-serif"],
       },
       borderRadius: { xl: "0.75rem", "2xl": "1rem" },
       boxShadow: {
