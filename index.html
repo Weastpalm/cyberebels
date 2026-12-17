@@ -15,15 +15,7 @@
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="alternate" type="application/rss+xml" title="Cyber Rebels Blog" href="https://cyberebels.com/rss.xml" />
 
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem("cyberebels-theme");
-          if (t !== "light" && t !== "dark" && t !== "hacker") t = "dark";
-          document.documentElement.setAttribute("data-theme", t);
-        } catch (e) { document.documentElement.setAttribute("data-theme", "dark"); }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
 
     <meta property="og:title" content="Cyber Rebels — Free Cybersecurity Toolkit" />
     <meta property="og:description" content="A SOC-grade threat console, email & phishing checks, OSINT and privacy tools — free, in your browser." />

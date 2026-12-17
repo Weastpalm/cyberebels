@@ -20,3 +20,35 @@
   from = "/*"
   to = "/spa.html"
   status = 200
+
+# Security headers for every page and file (graded by securityheaders.com).
+# The Content-Security-Policy is an allow-list of where the site may load things
+# from. If a feature quietly stops working (a lookup, map, image or embed), check
+# the browser console for "Content-Security-Policy" errors and add the new host
+# to the matching directive below:
+#   connect-src = fetch() lookups, img-src = images, frame-src = iframes,
+#   font-src/style-src = fonts, script-src = scripts (keep it 'self' only:
+#   no inline script blocks; put code in a file under public/ instead).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+    Content-Security-Policy = '''
+      default-src 'self';
+      script-src 'self';
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+      font-src 'self' data: https://fonts.gstatic.com;
+      img-src 'self' data: blob: https://urlscan.io https://cdn.simpleicons.org https://defacements.cyberebels.com;
+      connect-src 'self' https://ipwho.is https://api.ipify.org https://internetdb.shodan.io https://dns.google https://api.pwnedpasswords.com https://defacements.cyberebels.com;
+      frame-src https://www.openstreetmap.org https://defacements.cyberebels.com;
+      worker-src 'self' blob:;
+      manifest-src 'self';
+      object-src 'none';
+      base-uri 'self';
+      form-action 'self';
+      frame-ancestors 'none';
+      upgrade-insecure-requests
+    '''
