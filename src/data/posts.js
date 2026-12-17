@@ -3,6 +3,377 @@
 
 export const POSTS = [
   {
+    slug: "cisco-asa-ftd-vpn-cve-2026-131524",
+    title: "Cisco ASA and FTD VPN Flaw (CVE-2026-131524): A Perfect-10 Bug Gives Attackers Root on Your Firewall",
+    description:
+      "Attackers have been exploiting a CVSS 10 flaw in the VPN web server of Cisco Secure Firewall ASA and FTD since at least November. The fix has quietly existed since September. Who's exposed, which release to install, and why you should check for intruders too.",
+    date: "2026-12-17",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "network"],
+    body: [
+      { type: "p", text: "Cisco's Adaptive Security Appliance (ASA) and Firewall Threat Defense (FTD) software run on a huge number of company firewalls, and many of them double as the VPN that remote staff connect through. **CVE-2026-131524** is a bug in that VPN's web server. Crafted web requests can either crash the firewall or let an attacker run code on it as root, with no login. It scores the maximum 10.0." },
+      { type: "p", text: "Cisco published its advisory on December 16 and says it learned of attacks in November. CISA added the flaw to its Known Exploited Vulnerabilities list the same day and gave federal agencies until December 19 to patch and check for compromise." },
+
+      { type: "callout", tone: "warn", text: "The fixed releases have been out since September 2026, shipped as part of a hardening update before the bug was public. If you've kept up with updates you may already be safe, but the only way to know is to check your exact version." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Cisco ASA and FTD devices running a vulnerable release** with **SSL VPN** enabled on an interface, or **IKEv2 remote access VPN with client services** enabled.",
+        "**Hotfix builds** on the affected branches are vulnerable too. Move to the branch's fixed release.",
+        "**Not affected:** Secure Firewall Management Center (FMC), and devices with neither of those VPN features turned on.",
+        "Cisco says there is **no workaround**. Upgrading is the only fix.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The VPN web server mishandles an internal memory buffer, a heap overflow. A carefully built HTTP request writes past the end of that buffer, which can crash the device or, in the worst case, hand the attacker control with root privileges. Because the VPN portal has to be reachable from the internet for remote workers, the vulnerable code is exposed by design." },
+      { type: "p", text: "Cisco also fixed four separate SSL VPN login flaws the same day (CVE-2026-131525, -131526, -131527 and -131529), found by Armadin and watchTowr. They need newer releases than the September ones. Cisco says it knows of no attacks using those four." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "List devices with VPN turned on", text: "Check each ASA and FTD's running configuration for SSL VPN or IKEv2 remote access with client services. On FTD, remote access VPN is set up through FMC or FDM." },
+        { title: "Check your release with Cisco's Software Checker", text: "Enter each device's version into Cisco's Software Checker to see which advisories apply and the earliest fixed release." },
+        { title: "Save evidence before upgrading", text: "Upgrading doesn't remove an attacker who already got in. Preserve logs, configs and device snapshots from exposed devices first." },
+        { title: "Upgrade to a fixed release", text: "ASA: 9.16.4.103, 9.18.4.94, 9.20.4.49, 9.22.3.26, 9.23.1.47 or 9.24.1.26. FTD: 7.0.10, 7.2.12, 7.4.8, 7.6.6, 7.7.13, 10.0.2 or 10.1.0. While you're at it, go to the newer builds that also fix the four login flaws (for ASA, 9.20.4.54, 9.22.3.50 or 9.24.10.3)." },
+        { title: "Investigate exposed devices", text: "If a device ran a vulnerable release with VPN exposed to the internet since at least November, treat it as possibly compromised and do a proper forensic review." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Unexpected reboots or crashes** of the firewall, which can be a failed or successful exploit attempt.",
+        "**Configuration changes nobody made**, such as new local users, altered VPN settings or new access rules.",
+        "**Odd outbound connections** from the firewall itself to addresses you don't recognize.",
+        "Cisco has not published indicators of compromise, so the absence of these signs isn't proof the device is clean.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "SecurityWeek", url: "https://www.securityweek.com/code-execution-flaw-in-cisco-firewalls-exploited-in-attacks/", note: "Exploitation, fixed releases and the related login flaws" },
+        { label: "watchTowr FAQ", url: "https://watchtowr.com/intelligence/cisco-secure-firewall-adaptive-security-appliance-asa-software-and-threat-defense-ftd-cve-2026-131524-faq/", note: "Affected configurations, timeline and triage advice" },
+      ]},
+    ],
+  },
+  {
+    slug: "vmware-vcenter-cve-2026-123903",
+    title: "VMware vCenter Login Bypass (CVE-2026-123903): Attackers Can Make Themselves Admin of Your Virtual Servers",
+    description:
+      "A 9.8-rated flaw in vCenter's directory service lets attackers skip authentication and create admin accounts, and CISA says it's being exploited. Which build fixes it, why last month's patch may not be enough, and what to look for.",
+    date: "2026-12-16",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "virtualization"],
+    body: [
+      { type: "p", text: "vCenter Server is the control panel for VMware virtual machines: one login there can start, stop, copy or delete every server a company runs on VMware. On December 15, CISA added **CVE-2026-123903**, an authentication bypass in vCenter, to its Known Exploited Vulnerabilities list. Broadcom rates it 9.8 out of 10." },
+      { type: "p", text: "Anyone who can reach the affected service over the network can skip the login and carry out privileged directory operations, such as creating a new administrator account or reading single sign-on data. From there, the whole virtual environment is within reach." },
+
+      { type: "callout", tone: "warn", text: "This is not the vCenter bypass from November. That one was CVE-2026-123890, and its fixed builds are different. If you patched last month and stopped, check your build number again." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**VMware vCenter Server 8.0, 9.0 and 9.1** below the fixed builds listed further down.",
+        "**VMware Cloud Foundation (VCF) 5.x** below 5.2.5.",
+        "**Telco Cloud Platform and Telco Cloud Infrastructure**, which have their own instructions in Broadcom KB463501.",
+        "**Internal servers count too.** The attacker needs network access to the service, not internet exposure. Someone already inside your network, for example via a phished laptop, can use it.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The bug is in the VMware Directory Service (vmdir), the component that stores vCenter's users, groups and single sign-on settings. It fails to properly check who is talking to it, so an unauthenticated request can perform actions that should require an administrator. Broadcom fixed it in its November security update, and Rapid7 reported that a public proof of concept exists. CISA has not named the attackers or said whether ransomware groups are involved." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Find every vCenter and check its build", text: "Include lab and internal-only instances. Write down the exact version and build of each." },
+        { title: "Upgrade to a fixed build", text: "vCenter 9.1.2 on the 9.1 branch, 9.0.2.0300 on the 9.0 branch, or 8.0 Update 3m on the 8.0 branch. VCF 5.x customers should move to 5.2.5. Broadcom lists no workaround." },
+        { title: "Shrink who can reach vCenter", text: "Put vCenter management services on an admin-only network segment and block access from ordinary user networks and the internet." },
+        { title: "Save logs before you dig", text: "Preserve vCenter and identity provider logs so you have evidence if something turns up." },
+        { title: "Confirm every instance is fixed", text: "Re-check the build numbers after the upgrade. A single forgotten vCenter is enough." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Administrator accounts you don't recognize** in vCenter Single Sign-On.",
+        "**Changes to privileged groups**, such as new members in the Administrators group, that don't match approved work.",
+        "**Unusual SSO activity**: logins at odd hours, from unfamiliar addresses, or by accounts that rarely sign in.",
+        "No public indicators of compromise (IP addresses or file hashes) have been released yet, so investigate anything you can't explain.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "GBHackers", url: "https://gbhackers.com/cisa-flags-critical-vmware-vcenter-vulnerability/", note: "Fixed builds, related November flaw and forensic advice" },
+        { label: "Security Affairs", url: "https://securityaffairs.com/205662/hacking/u-s-cisa-adds-onlyoffice-workspace-and-vmware-vcenter-server-flaws-to-its-known-exploited-vulnerabilities-catalog.html", note: "CISA KEV additions for December 15" },
+      ]},
+    ],
+  },
+  {
+    slug: "onlyoffice-workspace-cve-2026-142119",
+    title: "ONLYOFFICE Workspace Zero-Day (CVE-2026-142119): Self-Hosted Office Servers Taken Over Without a Login",
+    description:
+      "Attackers used a 9.8-rated flaw in ONLYOFFICE Workspace on Linux to plant a webshell and a reverse SSH tunnel before anyone knew it existed. Who's affected, why upgrading to 12.9.0 matters, and how to check your server.",
+    date: "2026-12-16",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "self-hosting"],
+    body: [
+      { type: "p", text: "ONLYOFFICE Workspace is a popular self-hosted alternative to Microsoft 365 and Google Workspace: documents, mail, calendar and project tools running on your own server. **CVE-2026-142119** lets an attacker who can reach the login page run commands on that server without an account. It's rated 9.8 out of 10, and CISA added it to its Known Exploited Vulnerabilities list on December 15." },
+      { type: "p", text: "This one was used as a true zero-day. Barricade Cyber Solutions caught it during a live break-in in October, before any fix or public warning existed, and reported it on December 10. Airbus Security Lab researcher Mattéo Ricordeau found the same bug independently." },
+
+      { type: "callout", tone: "warn", text: "A fix (version 12.9.0) has been out since November 18. If your ONLYOFFICE server is reachable from the internet and still on 12.8 or older, upgrade today and then check it for signs of a break-in." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**ONLYOFFICE Workspace and Community Server 12.8.0 and earlier on Linux** (including Docker installs), which run on Mono.",
+        "Specifically, setups where ViewState integrity checking (MAC validation) is turned off and no machine key is defined.",
+        "**Most exposed:** servers whose login page is reachable from the internet, which is how many small businesses, schools and privacy-minded teams run them.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The login page uses an old ASP.NET feature called ViewState, a blob of data the browser sends back with each form. ONLYOFFICE didn't check that this blob was really created by the server, so an attacker could send one carrying a booby-trapped object. When the server unpacked it (a classic insecure deserialization bug), the attacker's commands ran with the ONLYOFFICE service account's rights." },
+      { type: "p", text: "Making it worse, older installs shared the same signing key by default. Version 12.9.0 turns on the integrity check and gives every installation its own key." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Check your version", text: "Look up the version in the ONLYOFFICE control panel or your Docker image tag. Anything at 12.8.0 or below is vulnerable." },
+        { title: "Upgrade to 12.9.0 or later", text: "This applies to both Workspace and Community Server. On Docker, pull the new image and recreate the containers." },
+        { title: "Take it off the open internet if you can", text: "Put the login page behind a VPN or an IP allowlist, at least until you've upgraded and checked the server." },
+        { title: "Hunt for a break-in", text: "Barricade advises checking any internet-facing server, especially Community Server on Linux or Docker. See the signs below." },
+        { title: "Rebuild if you find anything", text: "If you find a webshell or unknown tools, restore from a known-good backup taken before the intrusion and change every password and key the server held." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Unexpected files in the web root**, such as new `.aspx` pages (webshells) or copies of system and web server config files.",
+        "**Repeated, unusually large POST requests to the login page** in your web server logs. In the attack Barricade saw, the intruder sent about 20 malicious payloads.",
+        "**An SSH reverse-tunnel tool** or other unfamiliar programs running under the ONLYOFFICE service account.",
+        "**Outbound connections** from the server to addresses you don't recognize, especially long-lived SSH sessions.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "SecurityWeek", url: "https://www.securityweek.com/cisa-urges-immediate-patching-of-onlyoffice-flaw-exploited-as-zero-day/", note: "Affected versions, attack details and the 12.9.0 fix" },
+        { label: "Security Affairs", url: "https://securityaffairs.com/205662/hacking/u-s-cisa-adds-onlyoffice-workspace-and-vmware-vcenter-server-flaws-to-its-known-exploited-vulnerabilities-catalog.html", note: "CISA KEV addition for December 15" },
+      ]},
+    ],
+  },
+  {
+    slug: "vite-dev-server-cve-2026-140097",
+    title: "Vite Dev Server Flaw (CVE-2026-140097): Attackers Are Hijacking Exposed Developer Machines",
+    description:
+      "A 9.1-rated bug in Vite's development server lets anyone who can reach it read files and run code, and attackers are using it to drop a hidden remote-access implant. Who's at risk, which version to upgrade to, and what to check.",
+    date: "2026-12-14",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "developers"],
+    body: [
+      { type: "p", text: "Vite is the tool millions of web developers run while they build a site: you type `npm run dev`, and it serves a live preview that refreshes as you edit. On December 11, CISA added **CVE-2026-140097**, a flaw in that development server, to its Known Exploited Vulnerabilities list. It's rated 9.1 out of 10 (CVSS 4.0)." },
+      { type: "p", text: "If someone can reach a vulnerable dev server over the network, they can read files on the machine and run their own commands on it, with no login and no clicks from the developer. Palo Alto Networks' Unit 42 reported attacks on December 10, and the firm Wraithwatch says it saw exploitation as early as mid-November." },
+
+      { type: "callout", tone: "warn", text: "This is about the development server, not finished websites. A site that was built with Vite and deployed as static files is not exposed. The risk is a dev server left reachable from other machines, which often happens with Docker, cloud dev boxes and `--host`." },
+
+      { type: "h2", text: "Who is at risk" },
+      { type: "ul", items: [
+        "**Anyone running Vite 4.0.0 through 8.3.6 as a dev server that other machines can reach.** That means started with `--host`, with `server.host` set in the config, inside a Docker container with the port published, or behind a reverse proxy or tunnel.",
+        "**Vite 4.x and 5.x users** have no patch on their branch. Move to 6.4.6 or later.",
+        "**vite-plus 1.5.0 and earlier.**",
+        "**Not at risk:** production sites served from a host like Netlify, Vercel or Cloudflare Pages, and dev servers that only listen on your own machine (Vite's default).",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "When a page asks the dev server for a module, Vite sometimes builds a small piece of JavaScript on the fly and drops the requested name straight into it. In affected versions that name isn't properly escaped, so a carefully written request turns into code. From there an attacker can step around Vite's file-access rules to read files like `.env`, and break out to run operating-system commands through Node.js. The flaw is classed as CWE-116, improper encoding of output." },
+      { type: "p", text: "In the attacks Unit 42 described, the attacker sends requests to special `/@id/__vite-browser-external:` and `/@id/__vite-optional-peer-dep:` paths, checks who and where they are with `whoami` and `hostname`, then downloads a loader called `cellbudget.exe`. That loader quietly unpacks a Havoc remote-access implant in memory, which disguises its traffic as Kubernetes API calls." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Check your version", text: "Run `npm ls vite` in each project. Anything from 4.0.0 up to 8.3.6 that isn't one of the fixed releases below is vulnerable." },
+        { title: "Upgrade", text: "Move to Vite 6.4.6, 7.3.8, 8.1.7, 8.2.5 or 8.3.7 (or later on your branch), or vite-plus 1.5.1. Then rebuild any dev containers so they don't keep the old copy." },
+        { title: "Stop exposing the dev server", text: "Drop `--host` and `server.host` unless you really need them. If teammates need access, put the dev server behind a VPN or an IP allowlist, never straight on the internet." },
+        { title: "Assume compromise if it was exposed", text: "Upgrading does not remove an implant that's already there. If an unpatched dev server was reachable from the internet, rebuild that machine or container from a clean image." },
+        { title: "Rotate secrets", text: "Change anything the dev server could have read: `.env` files, cloud access keys, database passwords, API keys for AI and other services." },
+      ]},
+
+      { type: "p", text: "Quick version check from your project folder:" },
+      { type: "code", text: "npm ls vite" },
+
+      { type: "h2", text: "Signs of an attack" },
+      { type: "ul", items: [
+        "**Requests to `/@id/__vite-browser-external:` or `/@id/__vite-optional-peer-dep:`**, or strange `/@fs/` paths, in dev server, proxy or container logs.",
+        "**Node.js starting other programs** such as `curl`, PowerShell or `certutil`.",
+        "**A file named `cellbudget.exe`** (SHA-256 `ed8381e7d14b8df61dc73133c030d1cce3e51c867853f192792cf5f1518516f0`).",
+        "**Traffic to or from** 185.189.160[.]75, 167.254.242[.]39 or the domain verify.windows-upgrade[.]app.",
+        "**On Linux**, unknown keys in `authorized_keys` or a file at `/tmp/.ls1a`.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "SecurityOnline", url: "https://securityonline.info/cve-2026-140097-vite-dev-server-rce-exploited/", note: "Affected ranges, Unit 42 findings and indicators" },
+        { label: "SecNews", url: "https://www.secnews.gr/en/758332/vite-cve-2026-140097-havoc/", note: "Attack chain, timeline and cleanup advice" },
+        { label: "Wisevoter: CISA KEV listing", url: "https://wisevoter.com/world/2026/12/14/cisa-vite-flaw-known-exploited-vulnerabilities", note: "KEV addition and fixed versions" },
+      ]},
+    ],
+  },
+  {
+    slug: "iis-zero-day-cve-2026-105519",
+    title: "Second IIS Zero-Day This Week (CVE-2026-105519): Microsoft Ships an Emergency Fix",
+    description:
+      "Microsoft released an out-of-band Windows update on December 10 for an exploited IIS flaw that can let attackers walk past login-protected pages. It is separate from NemesIIS, so you need both fixes. Who's exposed and how to patch.",
+    date: "2026-12-11",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "windows"],
+    body: [
+      { type: "p", text: "Two days after December's Patch Tuesday, Microsoft pushed out an emergency Windows update for **CVE-2026-105519**, a flaw in Internet Information Services (IIS), the web server built into Windows. Microsoft says it is already being exploited and that details were public before the fix. CISA added it to its Known Exploited Vulnerabilities list on December 10 and gave federal agencies until December 13 to patch." },
+      { type: "p", text: "Microsoft found this bug while investigating NemesIIS, the ASP.NET flaw patched on December 8, but the two are separate problems with separate fixes. Patching one does not cover the other." },
+
+      { type: "callout", tone: "warn", text: "This fix only works after a restart. In Microsoft's words, you are not protected until the restart is complete. If you installed the December 8 updates and stopped there, you still need this one." },
+
+      { type: "h2", text: "Who is exposed" },
+      { type: "ul", items: [
+        "**IIS sites that use ASP.NET Forms authentication** (a login page built into the app) **together with access rules in the site's configuration** that lock certain pages or folders to signed-in users.",
+        "**Windows Server 2016, 2019, 2022 and 2025**, and Windows 10 and 11 machines running IIS, including Server Core installs.",
+        "**Windows Server 2012 and 2012 R2** aren't on Microsoft's list because they're out of support. If one of those is still serving websites, take it off the internet.",
+        "**Not exposed:** sites that don't use that login-plus-config-rules setup, and PCs that don't run IIS at all. Windows Update will still offer the patch to many Windows 10 and 11 PCs, so let it install.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "Microsoft calls it an improper resolution of path equivalence (CWE-41). In plain terms, IIS can be tricked into treating two different-looking web addresses as different places when they really point to the same page. The access rule guards one spelling of the address, the attacker asks for another spelling, and IIS serves the protected page without asking for a login." },
+      { type: "p", text: "What happens next depends on what was behind the lock: admin screens, private data, or in the worst case features that let the attacker run code. Microsoft rates it Critical with a CVSS score of 8.1. The score is a little lower than you'd expect only because the vulnerable setup isn't universal, not because exploiting it is hard." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Install the December 10 out-of-band update", text: "Each Windows version has its own package. For example, KB5143584 covers Windows Server 2022, KB5143580 covers Windows Server 2025, KB5143582 covers Server 2019 and KB5143581 covers Server 2016. Check Microsoft's advisory for your exact build." },
+        { title: "Restart", text: "Most of these packages need a reboot to take effect. Hotpatch editions of Windows Server 2025 and Windows 11 are the exception." },
+        { title: "Make sure the .NET Framework updates are installed too", text: "Microsoft recommends installing the latest .NET Framework update for your system alongside this fix, which also covers NemesIIS." },
+        { title: "Use a WAF only to buy time", text: "If your site sits behind Azure Front Door or Application Gateway, Microsoft's managed rules 930100 and 930110 plus a custom rule can block known attempts. They don't replace the update." },
+        { title: "Rotate machine keys if you suspect a break-in", text: "ASP.NET machine keys stolen before you patched can let attackers back in afterward. If there's any sign of compromise, hunt for web shells and rotate the keys and other secrets the server holds." },
+      ]},
+
+      { type: "h2", text: "Signs of an attack" },
+      { type: "ul", items: [
+        "**A blocked request followed by a successful one.** In IIS logs, look for a 302, 401 or 403 on a protected path, then a 200 on a slightly different spelling of the same path from the same client.",
+        "**The IIS worker process starting other programs.** `w3wp.exe` launching `cmd.exe`, PowerShell or tools like `whoami` is a red flag.",
+        "**New files in your web folders** that nobody deployed, especially `.aspx` files outside the normal ASP.NET temp folder.",
+        "Microsoft hasn't published the exact attack request, and security firm Huntress said it hadn't yet seen exploitation among its own customers, so absence of these signs is reassuring but not proof.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Tenable FAQ", url: "https://www.tenable.com/blog/cve-2026-105519-frequently-asked-questions-about-microsoft-iis-zero-day-vulnerability-patched", note: "Who's at risk and the full KB list" },
+        { label: "The Cyber Security Guru", url: "https://thecybersecguru.com/news/cve-2026-105519-iis-zero-day/", note: "Affected platforms, WAF rules and hunting tips" },
+        { label: "BleepingComputer", url: "https://www.bleepingcomputer.com/news/security/microsoft-releases-emergency-patch-for-new-iis-zero-day-exploited-in-attacks/", note: "News coverage of the emergency patch" },
+      ]},
+    ],
+  },
+  {
+    slug: "fortimanager-cve-2026-147577",
+    title: "FortiManager Login Bypass (CVE-2026-147577): Attackers Are Targeting the Box That Controls Your Firewalls",
+    description:
+      "A critical flaw in FortiManager and FortiAnalyzer lets attackers skip the admin login, and Fortinet has seen it exploited. Which versions to upgrade to, how to lock down the admin page, and the indicators to search for.",
+    date: "2026-12-11",
+    readMins: 5,
+    tags: ["vulnerabilities", "patching", "network"],
+    body: [
+      { type: "p", text: "Fortinet warned on December 9 that attackers are exploiting **CVE-2026-147577**, an authentication bypass in the web admin page of **FortiManager** and **FortiAnalyzer**. A remote attacker with no account can send crafted web requests that get them past the login, which can lead to running commands on the device. Fortinet rates it Critical at 9.6 out of 10." },
+      { type: "p", text: "FortiManager is the central console many companies use to push settings to all of their FortiGate firewalls. Taking it over can mean control of the whole firewall fleet, which is why attackers go after these boxes." },
+
+      { type: "callout", tone: "warn", text: "Fortinet has seen this exploited against FortiManager. FortiAnalyzer has the same bug, and no attacks on it have been reported yet. Censys counted more than 3,000 of these devices reachable from the internet as of December 8." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**FortiManager and FortiAnalyzer 8.0.1 and 8.0.2**, including the Cloud editions.",
+        "**FortiManager and FortiAnalyzer 7.6.8**, including the Cloud editions.",
+        "**Not affected:** the 7.4 and 7.2 branches, according to Fortinet.",
+        "Home users and small offices with a single FortiGate and no FortiManager don't need to do anything for this one.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "It's an improper authentication bug (CWE-287). The admin web interface doesn't check logins strictly enough, so specially crafted HTTP or HTTPS requests are treated as coming from a signed-in admin. Fortinet found it internally. No public exploit code had been released as of December 10." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Check your version", text: "Run `get system status` on each FortiManager and FortiAnalyzer, including Cloud instances." },
+        { title: "Upgrade", text: "Move to 8.0.3 or later on the 8.0 branch, or 7.6.9 or later on the 7.6 branch. Fortinet lists no virtual patch, and rolling back to an older build is not a fix." },
+        { title: "Lock down the admin page now", text: "Until you've upgraded, use local-in policies so only named admin IP addresses can reach HTTPS admin, set trusted hosts on every admin account (one unrestricted admin undoes the rest), or remove HTTP/HTTPS from the interface's allowed access entirely." },
+        { title: "Look for signs of compromise", text: "Check the indicators below, even if you've already upgraded." },
+        { title: "If you find something, rebuild", text: "Isolate the unit, keep evidence, rebuild rather than clean it, rotate the credentials and VPN keys it manages, and check your FortiGates for changes you didn't make." },
+      ]},
+
+      { type: "p", text: "To list the temp folder and look for the suspicious file Fortinet named, run this on the FortiManager CLI:" },
+      { type: "code", text: "diagnose system filesystem list tmp" },
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**A file named `/tmp/a_auth_keys.bak`** on the device.",
+        "**Connections from these IP addresses** in your logs: 166.88.100[.]226, 13.193.195[.]208, 96.126.191[.]254 and 107.149.105[.]246. Some sit in shared hosting ranges, so a hit is a strong lead on FortiManager and a weaker one elsewhere.",
+        "**Admin accounts, SSH keys or trusted-host settings you don't recognize** (check with `show system admin user`).",
+        "**Unexpected changes on your FortiGates**, such as new admins, API users, VPN users or automation rules.",
+        "A clean result doesn't prove the device wasn't touched, so keep watching it.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Cyber Security News", url: "https://cybersecuritynews.com/fortimanager-vulnerability-exploited/", note: "Affected versions, indicators and exposure numbers" },
+        { label: "ThreatDefence", url: "https://threatdefence.com/article/fortimanager-cve-2026-147577-auth-bypass-patching-hunting", note: "Patching, exposure checks and hunting queries" },
+        { label: "BleepingComputer", url: "https://www.bleepingcomputer.com/news/security/fortinet-warns-of-critical-fortimanager-flaw-exploited-in-attacks/", note: "News coverage of Fortinet's warning" },
+      ]},
+    ],
+  },
+  {
+    slug: "exchange-owa-zero-day-cve-2026-145693",
+    title: "Exchange OWA Zero-Day (CVE-2026-145693): A Booby-Trapped Email Can Hijack Webmail, and There's No Patch Yet",
+    description:
+      "Attackers are exploiting a flaw in on-premises Exchange Server that runs their code when someone opens a crafted email in Outlook on the web. There is no fix yet, only a mitigation. Here's who is exposed and what to switch on today.",
+    date: "2026-12-10",
+    readMins: 5,
+    tags: ["vulnerabilities", "email", "windows"],
+    body: [
+      { type: "p", text: "On December 6, Microsoft confirmed that attackers are exploiting **CVE-2026-145693**, a cross-site scripting bug in Outlook Web Access (OWA), the browser version of Outlook that ships with on-premises Exchange Server. The attacker doesn't need an account. They send a specially crafted email, the victim opens it in OWA, and the attacker's JavaScript runs inside that person's logged-in webmail session." },
+      { type: "p", text: "From there the attacker can read the victim's mail and send messages as them. Microsoft rates it critical (CVSS 9.3), and CISA added it to its Known Exploited Vulnerabilities list on December 8." },
+
+      { type: "callout", tone: "warn", text: "There is no security update yet. December's Patch Tuesday came and went without one. What Microsoft has shipped is a mitigation, and it only protects you if it's actually switched on." },
+
+      { type: "h2", text: "Who is exposed" },
+      { type: "ul", items: [
+        "**Exchange Server Subscription Edition (SE)** running on your own servers, at any update level.",
+        "**Exchange 2016 and 2019.** These went out of support in 2025 and won't get a fix. Microsoft says to treat them as permanently vulnerable.",
+        "**Not affected:** Exchange Online and Microsoft 365 mailboxes. If your email is fully in the Microsoft cloud, you can stop here.",
+        "**Users, not just servers.** The attack lands when a person opens the email in OWA, so anyone at your organization who reads mail in a browser is a potential target.",
+      ]},
+
+      { type: "h2", text: "How the attack works" },
+      { type: "p", text: "OWA displays email as a web page. This bug lets specially formed content in a message slip past OWA's filtering, so instead of being shown as text it runs as script in the reader's browser. Because that script runs on your own Exchange site, it has the same access as the logged-in user. Microsoft says certain interaction conditions have to be met, but it has not published the details." },
+      { type: "p", text: "The flaw was reported by Gregory Lesnewich of Proofpoint. It is a close cousin of CVE-2026-42897, another OWA scripting bug that was exploited earlier this year and fixed in June, and the mitigation for both is the same." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Check what you run", text: "List your on-premises Exchange servers and their versions. If you're still on Exchange 2016 or 2019, plan your move to Exchange SE or Exchange Online now, because those versions will never get a real fix." },
+        { title: "Make sure the Emergency Mitigation Service is on", text: "On Exchange SE servers on the June 2026 update or later, the Exchange Emergency Mitigation (EM) Service applies Microsoft's protection automatically. It's on by default, but only works if it's enabled and the server can reach Microsoft's mitigation service." },
+        { title: "Apply it by hand where EM can't reach", text: "For air-gapped servers, older builds or servers with EM turned off, download the latest Exchange On-premises Mitigation Tool (EOMT) and run it from an elevated Exchange Management Shell. The parameter names the earlier CVE because the mitigation is shared." },
+        { title: "Confirm it worked", text: "Run Microsoft's Exchange Health Checker script and check that it reports the mitigation as applied on every Mailbox server." },
+        { title: "Stop OWA use in Internet Explorer mode", text: "The mitigation relies on a browser security feature that Internet Explorer and Edge's IE mode don't support. Make sure nobody opens OWA that way." },
+        { title: "Install the real fix when it ships", text: "Microsoft says a security update for Exchange SE is coming but hasn't given a date. Watch the Exchange Team blog and install it the day it lands." },
+      ]},
+
+      { type: "p", text: "The manual mitigation command for a single server (run in an elevated Exchange Management Shell, in the folder where you saved EOMT):" },
+      { type: "code", text: ".\\EOMT.ps1 -CVE \"CVE-2026-42897\"" },
+
+      { type: "h2", text: "Side effects to expect" },
+      { type: "ul", items: [
+        "OWA's **Print Calendar** may stop working. Use the Outlook desktop app or a screenshot instead.",
+        "**Inline images** may not show in the OWA reading pane. Attachments still work.",
+        "The **OWACalendar.Proxy** health set may show as unhealthy. Microsoft says to ignore that alert until the fix ships.",
+        "Published calendars may return an error 500.",
+      ]},
+
+      { type: "h2", text: "Signs you may have been hit" },
+      { type: "ul", items: [
+        "**Sent items the user didn't write**, or mail-forwarding and inbox rules nobody remembers creating.",
+        "**Odd OWA activity** in your Exchange and mailbox audit logs, such as message access or sends at strange hours or from unfamiliar IP addresses.",
+        "**Reports of strange emails** that looked blank or broken when opened in webmail.",
+        "Microsoft has not published indicators of compromise for this flaw. If you find something suspicious, reset the affected user's password, revoke their sessions, and review what was read or sent.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Help Net Security", url: "https://www.helpnetsecurity.com/2026/12/07/exchange-server-zero-day-cve-2026-145693-exploited/", note: "Affected versions, EM Service and EOMT details, KEV listing" },
+        { label: "BleepingComputer", url: "https://bleepingcomputer.com/news/security/microsoft-warns-of-exchange-server-zero-day-exploited-in-attacks", note: "Mitigation commands and known side effects" },
+        { label: "eSecurity Planet", url: "https://www.esecurityplanet.com/threats/news-microsoft-exchange-server-zero-day-december-2026/", note: "Who needs to act and which builds can get the automatic mitigation" },
+      ]},
+    ],
+  },
+  {
     slug: "f5-big-ip-apm-cve-2026-145717",
     title: "F5 BIG-IP APM (CVE-2026-145717): Remote Takeover of Remote-Access Gateways, Exploited Now",
     description:
