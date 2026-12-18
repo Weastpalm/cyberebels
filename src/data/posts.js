@@ -3,6 +3,60 @@
 
 export const POSTS = [
   {
+    slug: "barracuda-esg-cve-2026-151754",
+    title: "Barracuda Email Gateway Flaw (CVE-2026-151754): Attackers Get Root Through the Appliance's Own Logs, Then Erase Their Tracks",
+    description:
+      "A 9.2-rated bug in Barracuda Email Security Gateway lets attackers plant commands in the mail log and run them as root, and they've been wiping log entries afterward. Which patch you need, why November's fixes don't cover it, and how to check for a break-in.",
+    date: "2026-12-18",
+    readMins: 5,
+    tags: ["vulnerabilities", "email", "patching"],
+    body: [
+      { type: "p", text: "Barracuda's Email Security Gateway (ESG) sits in front of a company's mail server and filters spam and malware out of incoming email. On December 16, Barracuda disclosed **CVE-2026-151754**, a flaw that lets an attacker run commands on the appliance without a password. It's rated 9.2 out of 10, and CISA added it to its Known Exploited Vulnerabilities list on December 17." },
+      { type: "p", text: "Barracuda says attackers have already used it against a limited number of appliances. In those break-ins they got root access, installed files that survive a reboot, and deleted log entries to cover what they'd done." },
+
+      { type: "callout", tone: "warn", text: "This is a different bug from the two Barracuda fixed in November (CVE-2026-116606 and CVE-2026-111560). If you patched for those and stopped, you're still exposed to this one." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Barracuda Email Security Gateway** hardware and virtual appliances on firmware **9.4.x, 9.3.x and 9.2.x** without patch BNSF-40690.",
+        "**Firmware 9.1.x and older.** No patch is coming for these. They need a full upgrade to 9.4.0.033.",
+        "**Most at risk:** appliances whose web interface can be reached from the internet.",
+        "Barracuda says no other Barracuda products are known to be affected.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The attack has two steps. First, the attacker gets crafted text written into the appliance's mail log, for example inside an email's metadata. Then they call a part of the web interface that doesn't check for a login and that reads those log entries without cleaning them up. The planted text gets run as a command. Barracuda classes it as missing authentication (CWE-306) combined with OS command injection (CWE-78)." },
+      { type: "p", text: "The irony is that the logs meant to record what happened on the box became the way in, and attackers then cleaned those same logs to hide." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Save logs and a config backup first", text: "Before changing anything, export the appliance's logs and configuration. If you forward logs to a SIEM or syslog server, those copies are your most trustworthy record, since on-box logs may have been edited." },
+        { title: "Check firmware and patch status", text: "On every appliance, including virtual ones, confirm the firmware version and whether BNSF-40690 is applied. Appliances with automatic patching on should already have it." },
+        { title: "Patch or upgrade", text: "On 9.2.x to 9.4.x, apply BNSF-40690. On 9.1.x or older, upgrade to firmware 9.4.0.033. Appliances that are several versions behind may need more than one update." },
+        { title: "Lock down the web interface", text: "Allow access to the ESG admin interface only from trusted management networks, never the open internet. Then turn on automatic patching." },
+        { title: "If you see signs of a break-in, rebuild", text: "The patch doesn't remove anything an attacker already planted. Rebuild or replace the appliance from known-good firmware, rotate its passwords, certificates, API keys and directory credentials, and contact Barracuda Support." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Unexpected files** on the appliance.",
+        "**Scheduled tasks** that nobody created.",
+        "**Gaps in the appliance's logs**, or a sudden drop in log volume. Compare on-box logs against copies forwarded elsewhere.",
+        "**Changed mail-flow, relay or routing settings**, and unusual activity from the appliance toward your mail and directory servers.",
+        "Barracuda says it is contacting customers whose appliances show signs of compromise.",
+      ]},
+
+      { type: "p", text: "One side effect to plan for if you're moving to the 9.4 branch: Bayesian spam databases from older versions need retraining, and messages signed with rsa-sha1 will fail DKIM checks." },
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Barracuda advisory", url: "https://trust.barracuda.com/security/cve-2026-151754", note: "Affected firmware, patch BNSF-40690 and recommended steps" },
+        { label: "Cloud Security Alliance research note", url: "https://labs.cloudsecurityalliance.org/research/csa-research-note-barracuda-esg-cve-2026-151754-log-injectio/", note: "How the log injection works and incident response advice" },
+        { label: "Security Affairs via InfoSec Today", url: "https://www.infosectoday.io/u-s-cisa-adds-barracuda-drupal-and-ping-identity-pingam-flaws-to-its-known-exploited-vulnerabilities-catalog/", note: "CISA KEV addition on December 17" },
+      ]},
+    ],
+  },
+  {
     slug: "cisco-asa-ftd-vpn-cve-2026-131524",
     title: "Cisco ASA and FTD VPN Flaw (CVE-2026-131524): A Perfect-10 Bug Gives Attackers Root on Your Firewall",
     description:
