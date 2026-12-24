@@ -3,6 +3,168 @@
 
 export const POSTS = [
   {
+    slug: "trellix-hx-zero-day-cve-2026-13403",
+    title: "Trellix HX Zero-Day (CVE-2026-13403): Attackers Took Over the Server That Runs Your Endpoint Security",
+    description:
+      "A 10.0-rated flaw in the Trellix HX console lets anyone who can reach it run commands without logging in, and Trellix confirmed attacks on customers. Which Security Content level fixes it, why a patch alone isn't enough, and how to check.",
+    date: "2026-12-24",
+    readMins: 5,
+    tags: ["vulnerabilities", "edr", "patching"],
+    body: [
+      { type: "p", text: "Trellix HX (formerly FireEye HX) is an endpoint detection and response product. Agents on every laptop and server report back to a central HX controller, and that controller can push actions to all of them. If an attacker controls it, they control a tool that's trusted on every machine in the company." },
+      { type: "p", text: "That is what **CVE-2026-13403** allows. It's rated 10.0 out of 10, needs no login, and Trellix says it confirmed exploitation at a small number of HX customers on December 5. Two related bugs fixed at the same time, **CVE-2026-107105** and **CVE-2026-107101**, also need no login. The Dutch national cyber center says all three have been abused." },
+
+      { type: "callout", tone: "warn", text: "Installing the fix does not clean up an appliance that was already broken into. Trellix says on-box checks can't be trusted on a compromised controller, and a clean result only counts after a reboot." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**HX Primary** controllers on versions **10.0.5, 10.0.4, 10.0.2, 10.0.1 and 5.3.0 to 5.3.3**.",
+        "**HX-DMZ** appliances on **10.0.4 and 10.0.5**.",
+        "**Most at risk:** controllers or DMZ appliances whose agent-facing web service can be reached from the internet. That's common, so laptops can check in from home.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The controller has a PDF-generation feature that answers requests without checking who's asking. It can be tricked into making requests on the attacker's behalf (server-side request forgery, CWE-918), and that leads to commands running on the controller. The other two bugs bypass login checks and let an attacker upload files." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Check the Security Content level on every appliance", text: "HX Primary 10.0.x and 5.3.3 need 999.108 (999.208 for Managed Defense) or higher. HX Primary 5.3.0 to 5.3.2 need 999.109 (999.209) or higher. HX-DMZ needs 999.110 (999.210) or higher." },
+        { title: "Handle HX-DMZ appliances separately", text: "Disconnect them from the network and install HX-DMZ Hotfix 1, which Trellix says is required on top of the Security Content update." },
+        { title: "Offline or manual installs", text: "On HX Primary 10.0.5 you can install Hotfix 22, 24 and 25 by hand. Online appliances started getting Hotfix 25 automatically on December 12. No reboot is needed to apply it." },
+        { title: "Shrink what's exposed", text: "Take the controller and DMZ appliances off the open internet, or put an inspecting proxy in front that blocks the /femex/ path and anything that isn't agent traffic. Limit the web console, SSH and port 3000 to trusted admin networks." },
+        { title: "Ask Trellix for the indicators", text: "Trellix hasn't published its indicators of compromise. Request them and its check script from support, copy the HX logs to another system, then run the check and reboot." },
+        { title: "If anything turns up, rebuild", text: "Rotate the HX PKI keys and redeploy agents. Rebuilding the appliance from a clean image is the safest route." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Requests to the PDF or /femex/ paths** on the controller from addresses that aren't your agents.",
+        "**New or changed files** on the controller that don't match a Trellix update.",
+        "**Agent tasks or acquisitions** nobody on your security team started.",
+        "**Outbound connections** from the controller to hosts outside Trellix's update and cloud services.",
+        "**Any hit** from the indicator check Trellix gives you on request.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Trellix security update for HX appliances", url: "https://www.trellix.com/trust/security-update-for-trellix-hx-appliances/", note: "Affected versions, Security Content levels, hotfixes and steps" },
+        { label: "Rescana on CVE-2026-13403", url: "https://www.rescana.com/post/trellix-hx-console-cve-2026-13403-flaw-lets-attackers-run-commands-without-a-login-confirm-hotfixes-now", note: "Score, timeline and national CERT advice" },
+        { label: "Mallory: Trellix HX emergency fixes", url: "https://mallory.ai/stories/01a2a149-f98b-75ca-8fbf-a2ccbdf3251c", note: "Summary of the three CVEs and European warnings" },
+      ]},
+    ],
+  },
+  {
+    slug: "servicenow-sandbox-escape-cve-2026-138442",
+    title: "ServiceNow Sandbox Escape (CVE-2026-138442): Attackers Ran Code on Instances Without Logging In",
+    description:
+      "A 9.3-rated ServiceNow AI Platform bug lets anyone on the internet break out of the scripting sandbox and run code. CISA confirmed exploitation on Dec 22. Hosted instances are fixed; self-hosted ones need action now.",
+    date: "2026-12-23",
+    readMins: 4,
+    tags: ["vulnerabilities", "saas", "patching"],
+    body: [
+      { type: "p", text: "ServiceNow runs IT tickets, HR requests, asset records and a lot of internal automation for big companies. That makes an instance a treasure chest: it holds employee data, integration passwords and connections into almost every other system." },
+      { type: "p", text: "**CVE-2026-138442** lets an attacker with no account escape ServiceNow's script sandbox and run their own code on an instance. ServiceNow rates it 9.3 (critical) and says it saw limited exploitation before it shipped the fix. CISA added it to its Known Exploited Vulnerabilities list on December 22 and gave federal agencies until Christmas Day to deal with it." },
+
+      { type: "callout", tone: "info", text: "If ServiceNow hosts your instance (the normal SaaS setup), ServiceNow has already patched it. The urgent work is for self-hosted and partner-managed instances, and for anyone whose instance may have been hit before the fix." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Self-hosted ServiceNow AI Platform** instances on builds released before the December 2026 fixes, across the Yokohama, Zurich and newer release families.",
+        "**Partner-managed instances.** Ask your partner which build you're on and when it was patched.",
+        "**ServiceNow-hosted instances** are already updated, but customers that ServiceNow contacted about exploitation should treat their instance as possibly compromised.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "ServiceNow lets admins write server-side scripts, and it runs them inside a sandbox that limits which parts of the platform a script can touch. This bug is an \"unsafe reflection\" flaw (CWE-470): input from outside the system can choose which internal code gets loaded. An attacker uses that to reach code the sandbox was meant to block, with no login and no help from a user." },
+      { type: "p", text: "The vendor's own statements haven't fully lined up. An early customer note reportedly said there was no sign of malicious use, while the CVE record says exploitation was detected. CISA's listing settles it: treat it as exploited." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "List every instance", text: "Production, dev, test and any sub-production clones. Note who runs each one: ServiceNow, a partner, or your own team." },
+        { title: "Update self-hosted instances now", text: "Install the fixed build for your release family from ServiceNow advisory KB3241765. Don't wait for a normal upgrade window." },
+        { title: "Check the other two December fixes", text: "The same batch fixed CVE-2026-129922 (cross-site scripting, 8.7) and CVE-2026-133518 (access control, 6.9). Make sure your build covers all three." },
+        { title: "Look back for earlier abuse", text: "Exploitation happened before the patch. Review instance logs from before your fix date, even if ServiceNow patched you." },
+        { title: "Rotate what the instance holds", text: "If anything looks off, rotate the credentials stored in ServiceNow for integrations, MID Servers, cloud accounts and directories." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Script records, scheduled jobs or business rules** that nobody on your team created or changed.",
+        "**New admin accounts** or role changes you can't trace to a ticket.",
+        "**Unusual outbound calls** from the instance or MID Servers to hosts you don't recognize.",
+        "**Bulk exports** of user, HR or CMDB tables.",
+        "**A notice from ServiceNow** saying your instance showed signs of exploitation. Open a support case if you got one.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "MLQ.ai: CISA sets Christmas Day deadline", url: "https://mlq.ai/news/cisa-gives-agencies-until-christmas-day-to-patch-exploited-servicenow-flaw/", note: "Score, exploitation statement and hosted vs self-hosted" },
+        { label: "Shattered.io on the Dec 22 KEV additions", url: "https://shattered.io/cisa-kev-servicenow-ai-platform-apple-ios-cve-2026-138442-cve-2026-145459-dec-23/", note: "Release families affected and response steps" },
+        { label: "Netizen Monday Security Brief, Dec 21", url: "https://blog.netizen.net/2026/12/21/netizen-monday-security-brief-12-21-2026/", note: "The other two December ServiceNow fixes and the conflicting statements" },
+      ]},
+    ],
+  },
+  {
+    slug: "mitel-micollab-cve-2026-146868",
+    title: "Mitel MiCollab Under Attack Again: 8 Exploited Flaws (CVE-2026-146868 and More) Let Attackers Plant Web Shells",
+    description:
+      "Mitel confirms attackers are exploiting eight bugs in MiCollab and MiVoice Business SVI, including a 9.9-rated file upload flaw. Which versions are hit, the fix, and where to look for web shells.",
+    date: "2026-12-21",
+    readMins: 5,
+    tags: ["vulnerabilities", "voip", "patching"],
+    body: [
+      { type: "p", text: "Mitel MiCollab is the unified communications server many companies use for softphones, conferencing and voicemail. On December 18, Mitel confirmed that attackers are exploiting **eight separate flaws** in MiCollab and in MiVoice Business Solution Virtual Instance (MiVB SVI), and CISA added them to its Known Exploited Vulnerabilities list the same day." },
+      { type: "p", text: "The worst is **CVE-2026-146868**, a 9.9-rated file upload bug. Others let an attacker run commands without logging in at all. Mitel warns that the damage gets worse when attackers chain them together, which is what's happening." },
+
+      { type: "callout", tone: "warn", text: "This is the second MiCollab emergency in about a month. A separate set of five flaws (fixed in November under advisory MISA-2026-0012) was also exploited. Patching for November does not cover these eight." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Mitel MiCollab 10.3 (10.3.0.18) and earlier.**",
+        "**MiVoice Business SVI R2.1.0.9-5 and earlier.**",
+        "**End-of-support Mitel versions.** Mitel doesn't test these, so treat them as vulnerable.",
+        "**Most at risk:** servers whose web portal or conferencing pages are reachable from the internet.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The eight bugs cover most of the classic mistakes: four command injection flaws (two need no login), a file upload flaw that lets a logged-in user drop any file on the server, hard-coded credentials, a SQL injection, and a local bug that turns a foothold into root." },
+      { type: "ul", items: [
+        "**CVE-2026-146868** (9.9): arbitrary file upload.",
+        "**CVE-2026-146888** (9.0): command injection without a login, if the attacker knows an active conference ID.",
+        "**CVE-2026-155112** (8.8) and **CVE-2026-155111** (8.1): command injection.",
+        "**CVE-2026-155117** (7.8): privilege escalation to root.",
+        "**CVE-2026-146859** (7.2): command injection. **CVE-2026-146857** (7.2): SQL injection.",
+        "**CVE-2026-146879** (6.5): hard-coded credentials, which hands attackers the login some of the other bugs need.",
+      ]},
+      { type: "p", text: "Researchers have seen attackers hide commands inside the filenames of uploaded conference files, then write web shells into the server's slides folder and use them to harvest credentials and data." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Find every MiCollab and MiVB SVI server", text: "Include virtual instances and lab boxes. Check which version each one runs and whether it can be reached from the internet." },
+        { title: "Save logs before you change anything", text: "Export server logs and pull copies from your firewall, reverse proxy and MiVoice Border Gateway. Attackers have edited on-box logs in earlier MiCollab break-ins, so upstream logs are more trustworthy." },
+        { title: "Patch", text: "Upgrade MiCollab to 10.3 HF1 (10.3.0.105) or later, and MiVB SVI to R2.1.0.9-6 or later. NHS England advises doing internet-facing servers within 24 hours and the rest within 72." },
+        { title: "Harden while you schedule the upgrade", text: "If you can't patch today, apply Mitel's hardening script from KB000129466 and block internet access to the web portal and conferencing pages." },
+        { title: "Upgrade anything out of support", text: "Old Mitel versions won't get a fix. Move them to a supported release or take them off the network." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Unexpected .php, .sh, .log or .out files** in /home/e-smith/awc/slides/.",
+        "**Odd filenames** in conference schedule uploads, especially ones containing shell characters like ; | or $( ).",
+        "**Outbound connections** from the MiCollab server you can't explain, such as long-lived HTTPS sessions or tunnels.",
+        "**The server's LDAP or directory account** logging in at odd times or to machines it normally doesn't touch.",
+        "If you find any of these, patching isn't enough: rebuild the server from clean media and rotate every password and key it stored.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "NHS England cyber alert CC-4925", url: "https://digital.nhs.uk/cyber-alerts/2026/cc-4925", note: "All eight CVEs, affected and fixed versions, and patch timelines" },
+        { label: "Mitel confirms exploitation (Crypto Briefing)", url: "https://cryptobriefing.com/mitel-confirms-micollab-mivoice-exploitation/", note: "News coverage of the December advisory" },
+        { label: "Field Effect on the November MiCollab attacks", url: "https://fieldeffect.com/blog/active-exploitation-micollab", note: "How an earlier MiCollab break-in unfolded, minute by minute" },
+      ]},
+    ],
+  },
+  {
     slug: "barracuda-esg-cve-2026-151754",
     title: "Barracuda Email Gateway Flaw (CVE-2026-151754): Attackers Get Root Through the Appliance's Own Logs, Then Erase Their Tracks",
     description:
