@@ -52,3 +52,9 @@
       frame-ancestors 'none';
       upgrade-insecure-requests
     '''
+
+# Android study apps on /study: tells phones the file is an installable app.
+[[headers]]
+  for = "/study/*.apk"
+  [headers.values]
+    Content-Type = "application/vnd.android.package-archive"
