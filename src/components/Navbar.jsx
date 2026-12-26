@@ -12,7 +12,7 @@ const VPN_GROUPS = [
   { heading: "VPN & quantum", links: [["/best-vpns", "Best VPNs"], ["/quantum-vpn-tracker", "Quantum-Safe Tracker"], ["/privacy-tools", "Privacy Tools"], ["/de-google", "De-Google"]] },
 ];
 const MORE_GROUPS = [
-  { heading: "Stay sharp", links: [["/scam-alerts", "Scam Alert (weekly)"], ["/glossary", "Security Glossary"]] },
+  { heading: "Stay sharp", links: [["/scam-alerts", "Scam Alert (weekly)"], ["/glossary", "Security Glossary"], ["/study", "Study"]] },
   { heading: "Site", links: [["/about", "About"], ["/merch", "Merch"], ["/contact", "Contact"], ["/disclaimer", "Disclosure"], ["/privacy-policy", "Privacy Policy"]] },
 ];
 
@@ -56,7 +56,7 @@ export default function Navbar() {
   const toolsActive = isTool && !vpnActive && !defacementsActive;
   const guidesActive = pathname.startsWith("/guides") || pathname === "/self-defense";
   const blogActive = pathname.startsWith("/blog");
-  const moreActive = ["/scam-alerts", "/glossary", "/about", "/merch", "/contact", "/disclaimer", "/privacy-policy"].includes(pathname);
+  const moreActive = ["/scam-alerts", "/glossary", "/study", "/about", "/merch", "/contact", "/disclaimer", "/privacy-policy"].includes(pathname);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-base/80 backdrop-blur-md">
