@@ -16,6 +16,16 @@
 // ============================================================
 export const STUDY_APPS = [
   {
+    name: "Keyway",
+    exam: "CompTIA Security+ (SY0-801 and SY0-701)",
+    blurb: "54 lessons, an 870-word glossary, endless practice questions, a hands-on lab, investigations and a full-length practice exam.",
+    site: "https://planter50.github.io/keyway-secplus/",
+    image: "/study/keyway-secplus.webp",
+    apk: "/study/keyway-secplus-test.apk",
+    version: "1.0.1-test",
+    size: "5.4 MB",
+  },
+  {
     name: "Comb",
     exam: "CompTIA CySA+ (CS0-004)",
     blurb: "54 lessons, endless practice questions, log hunts, a SIEM to search, investigations and a full-length practice exam.",
@@ -24,6 +34,16 @@ export const STUDY_APPS = [
     apk: "/study/comb-cysa-test.apk",
     version: "1.0.2-test",
     size: "5.4 MB",
+  },
+  {
+    name: "Due Care",
+    exam: "ISC2 CISSP (2024 and 2027 outlines)",
+    blurb: "60 lessons, a 1,480-word glossary, endless practice questions, a hands-on lab, cases and an adaptive practice exam.",
+    site: "https://planter50.github.io/due-care-cissp/",
+    image: "/study/due-care-cissp.webp",
+    apk: "/study/due-care-cissp-test.apk",
+    version: "1.0.1-test",
+    size: "5.5 MB",
   },
   {
     name: "Scene Safe",
@@ -54,5 +74,15 @@ export const STUDY_APPS = [
     apk: "/study/primer-mb-test.apk",
     version: "1.0.2-test",
     size: "5.2 MB",
+  },
+  {
+    name: "First Draw",
+    exam: "Medical Laboratory Technician, MLT(ASCP)",
+    blurb: "54 lessons, a 1,000-word glossary, endless practice questions, a hands-on bench, cases and a full-length practice exam.",
+    site: "https://planter50.github.io/first-draw-mlt/",
+    image: "/study/first-draw-mlt.webp",
+    apk: "/study/first-draw-mlt-test.apk",
+    version: "1.0.2-test",
+    size: "5.4 MB",
   },
 ];
