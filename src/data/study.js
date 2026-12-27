@@ -28,12 +28,12 @@ export const STUDY_APPS = [
   {
     name: "Scene Safe",
     exam: "EMT course and NREMT exam",
-    blurb: "35 lessons, dynamic quizzes, simulated calls, hands-on drills and an adaptive practice exam.",
+    blurb: "48 lessons, an 800-term medical glossary, dynamic quizzes, simulated calls, a hands-on lab and an adaptive practice exam.",
     site: "https://planter50.github.io/scene-safe/",
     image: "/study/scene-safe.webp",
     apk: "/study/scene-safe-test.apk",
-    version: "1.0.4-test",
-    size: "5.2 MB",
+    version: "1.1.9-test",
+    size: "5.3 MB",
   },
   {
     name: "Well Visit",
