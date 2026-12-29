@@ -14,6 +14,17 @@
 //  New app version? Replace the file in public/study, then update
 //  apk, version and size here.
 // ============================================================
+
+// AID_BAG is the offline medical library in its own section below the guides.
+// Its APK is 1.9 GB, too big for this site, so the button goes to GitHub.
+export const AID_BAG = {
+  image: "/study/aid-bag.webp",
+  apk: "https://github.com/planter50/aid-bag/releases/download/android-test/aid-bag-test.apk",
+  code: "https://github.com/planter50/aid-bag",
+  version: "1.0.9-test",
+  size: "1.9 GB",
+};
+
 export const STUDY_APPS = [
   {
     name: "Keyway",
