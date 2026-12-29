@@ -3,6 +3,104 @@
 
 export const POSTS = [
   {
+    slug: "halopsa-halo2shell-cve-2026-160777",
+    title: "HaloPSA \"Halo2Shell\" Zero-Day (CVE-2026-160777): Self-Hosted Help Desks Hit Hours After a Public Exploit",
+    description:
+      "A 9.8-rated HaloPSA flaw lets attackers go from no account to SYSTEM on the server. A working exploit went public on Dec 27 and attacks on unpatched self-hosted servers followed. Which versions fix it and what to check.",
+    date: "2026-12-29",
+    readMins: 5,
+    tags: ["vulnerabilities", "msp", "patching"],
+    body: [
+      { type: "p", text: "HaloPSA is ticketing and business software used by IT service providers (MSPs) and internal IT teams. It tends to hold the keys to everything: client contacts, passwords and API tokens for other tools, and integrations with remote management systems. A HaloPSA server that falls can hand an attacker a path into every customer it serves." },
+      { type: "p", text: "On December 27 a researcher published a working exploit chain called **Halo2Shell**. It needs no account and ends with commands running as SYSTEM on the server. Halo confirmed the zero-day within about an hour, took its hosted platform offline as a precaution, and patched it. Halo has since said attackers are exploiting unpatched self-hosted servers. The flaw is tracked as **CVE-2026-160777** and rated 9.8." },
+
+      { type: "callout", tone: "info", text: "Halo-hosted (cloud) customers were patched and brought back online by the morning of December 28, and Halo says its log review found no sign of a hosted breach. The urgent work is on self-hosted servers." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Self-hosted HaloPSA** older than **2.250.115** (stable) or **2.264.9** (beta).",
+        "**Test and UAT servers** count too. They often hold copies of real data and get patched last.",
+        "**MSPs' customers**, indirectly, if their provider's HaloPSA server holds credentials for their systems.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The chain starts with a request to the ticket API that doesn't require a login. From there the attacker creates an admin API key, resets an administrator's password, and abuses the email template preview, which hands content to an HTML-to-image tool on the server. That tool ends up launching PowerShell as SYSTEM. Halo later found a second way in through the knowledge base voting endpoint." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Take self-hosted servers offline", text: "Halo's own advice. Include test and UAT instances. If you truly can't, apply Halo's web application firewall rules for the ticket and knowledge base vote endpoints until you can update." },
+        { title: "Snapshot and save logs first", text: "Take a server snapshot and copy the IIS logs somewhere else before you change anything, so you can investigate later." },
+        { title: "Update", text: "Install 2.250.115 or later on the stable track, or 2.264.9 or later on beta." },
+        { title: "Look for signs of a break-in", text: "Use the checks below. A clean result isn't proof, because the exploit is public and attackers can vary it." },
+        { title: "If anything turns up, assume the keys are gone", text: "Isolate the server, then from a clean machine rotate every password, API key and integration token stored in HaloPSA, including RMM, email and accounting connections. Warn clients whose credentials were stored there." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Anonymous POST requests to /api/Tickets** followed by calls to /api/EmailTemplate/preview in the IIS logs.",
+        "**A user agent of Halo2Shell/1.0**, the default in the public exploit.",
+        "**New admin API keys or applications** nobody created, and admin password resets you can't explain.",
+        "**w3wp.exe starting wkhtmltoimage.exe, then cmd.exe and powershell.exe**, especially hidden PowerShell with -EncodedCommand running as SYSTEM.",
+        "**Unexpected .ps1 or .exe files** in the attachments folders, and outbound connections to odd ports such as 4444.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Huntress: Halo2Shell", url: "https://www.huntress.com/blog/halo2shell-halopsa", note: "Timeline, how the chain works, indicators and mitigations" },
+        { label: "GazeWire: HaloPSA tells self-hosted customers to go offline", url: "https://gazewire.com/technology-innovation/cybersecurity/halopsa-warns-self-hosted-customers-to-shut-down-servers-as-zero-day-is-exploited", note: "Halo's response and exploitation attempts" },
+        { label: "Junglewise on CVE-2026-160777", url: "https://junglewise.com/threats/cve-2026-160777-halopsa-prior-to-2-250-115-and-beta-builds-prior-to-2-264-9", note: "Score, fixed versions and dates" },
+      ]},
+    ],
+  },
+  {
+    slug: "sonicwall-sma1000-cve-2026-152654",
+    title: "SonicWall SMA1000 Login Bypass (CVE-2026-152654): Attackers Can Change Your VPN Gateway's Settings Without a Password",
+    description:
+      "A 9.8-rated flaw in the SMA1000 management API lets anyone who can reach it read the config and change security settings. CISA confirmed exploitation on Dec 28. The fixed firmware and how to check your appliance.",
+    date: "2026-12-29",
+    readMins: 4,
+    tags: ["vulnerabilities", "vpn", "patching"],
+    body: [
+      { type: "p", text: "SonicWall's Secure Mobile Access 1000 series is a remote access gateway: it's how many companies let staff reach internal apps from home. **CVE-2026-152654** is a hole in the appliance's management API that skips the login check entirely." },
+      { type: "p", text: "Anyone who can reach the management console can read the appliance's configuration and change its security settings. If SSH is reachable too, that can lead to control of the underlying operating system. It's rated 9.8, and CISA added it to its Known Exploited Vulnerabilities list on December 28." },
+
+      { type: "callout", tone: "warn", text: "The configuration of a remote access gateway is a map of your network: internal hostnames, authentication servers and sometimes stored secrets. Treat a config exposure as serious even if nothing else changed." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**SMA 6210, 7210 and 8200v** (virtual) appliances on firmware **12.4.3-03670 or earlier**.",
+        "**Most at risk:** appliances whose management interface or SSH can be reached from the internet.",
+        "This is the SMA**1000** line. Check SonicWall's advisory for whether other SMA models apply to you.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The management console exposes a REST API that admins use to configure the box. One route into it doesn't enforce authentication (CISA classes it as an authentication bypass using an alternate path). An attacker sends requests straight to the API and gets admin-level reads and writes, no username or password needed." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Upgrade the firmware", text: "Install 12.4.3-04052 or later. Confirm the exact build against SonicWall advisory SNWLID-2026-0024 before you start." },
+        { title: "Close the management door", text: "At an upstream firewall, allow the management interface only from named admin networks and block or tightly limit inbound SSH. Do this even after patching." },
+        { title: "Review what changed", text: "Compare the current configuration against a known-good backup. Look closely at authentication settings, SSH settings and allowed hosts." },
+        { title: "Hunt from mid-December", text: "The CVE went public on December 17. Review management API and SSH logs from at least then." },
+        { title: "If you find tampering, rebuild", text: "Reinstall from a known-good image and rotate every credential the appliance knew: admin accounts, directory service accounts, certificates and keys." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Management API requests that succeeded** without an admin login, or from outside your admin networks.",
+        "**Configuration exports** nobody asked for.",
+        "**SSH changes:** new authorized keys, new allowed hosts, or logins from addresses you don't know.",
+        "**New or changed accounts, scheduled tasks or startup scripts** on the appliance.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "Security Affairs: CISA adds SonicWall SMA1000 to KEV", url: "https://securityaffairs.com/206828/security/u-s-cisa-adds-sonicwall-sma1000-six-apart-movable-type-and-rocket-flaws-to-its-known-exploited-vulnerabilities-catalog.html", note: "Affected models, fixed firmware and SonicWall's guidance" },
+        { label: "Tech Insider: 3 days to patch", url: "https://tech-insider.org/sonicwall-sma1000-cve-2026-152654-cisa-kev-3-days-due-dec-31/", note: "Affected builds, timeline and hunting checks" },
+      ]},
+    ],
+  },
+  {
     slug: "trellix-hx-zero-day-cve-2026-13403",
     title: "Trellix HX Zero-Day (CVE-2026-13403): Attackers Took Over the Server That Runs Your Endpoint Security",
     description:
