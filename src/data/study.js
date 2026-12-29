@@ -46,6 +46,16 @@ export const STUDY_APPS = [
     size: "5.5 MB",
   },
   {
+    name: "Mile Marker",
+    exam: "New York State Trooper entrance exam",
+    blurb: "52 lessons, an 890-term glossary, endless practice questions, map, face and photo memory drills, incidents and a full-length practice exam.",
+    site: "https://planter50.github.io/mile-marker-trooper/",
+    image: "/study/mile-marker-trooper.webp",
+    apk: "/study/mile-marker-trooper-test.apk",
+    version: "1.0.2-test",
+    size: "5.4 MB",
+  },
+  {
     name: "Scene Safe",
     exam: "EMT course and NREMT exam",
     blurb: "48 lessons, an 800-term medical glossary, dynamic quizzes, simulated calls, a hands-on lab and an adaptive practice exam.",
