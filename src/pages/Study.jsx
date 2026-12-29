@@ -30,8 +30,8 @@ export default function Study() {
       <Seo
         path="/study"
         title="Free Exam Study Guides and Android Apps"
-        description="Free study guides for the Security+, CySA+, CISSP, NY State Trooper, NREMT EMT, FNP-BC, MB(ASCP) and MLT(ASCP) exams. Use them in your browser or on Android. No sign-up or ads."
-        keywords="free Security+ study guide, SY0-801 practice questions, free CySA+ study guide, CS0-004 practice questions, free CISSP study guide, New York State Trooper exam study guide, NREMT study app, FNP-BC practice exam, MB ASCP study guide, MLT ASCP study guide"
+        description="Free study guides for the Security+, CySA+, CISSP, NY State Trooper, NREMT EMT and Paramedic, FNP-BC, MB(ASCP) and MLT(ASCP) exams. Use them in your browser or on Android. No sign-up or ads."
+        keywords="free Security+ study guide, SY0-801 practice questions, free CySA+ study guide, CS0-004 practice questions, free CISSP study guide, New York State Trooper exam study guide, NREMT study app, NREMT paramedic practice questions, FNP-BC practice exam, MB ASCP study guide, MLT ASCP study guide"
       />
       <PageHeader
         eyebrow="// study"
