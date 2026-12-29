@@ -87,6 +87,16 @@ export const STUDY_APPS = [
     size: "5.3 MB",
   },
   {
+    name: "Pinned",
+    exam: "ATI-style RN course exams, nine nursing classes",
+    blurb: "A separate portal for each class, from fundamentals to leadership. 99 lessons, case studies and new question types, a nursing skills lab and a practice exam per class.",
+    site: "https://planter50.github.io/pinned-nursing/",
+    image: "/study/pinned-nursing.webp",
+    apk: "/study/pinned-nursing-test.apk",
+    version: "1.0.1-test",
+    size: "5.6 MB",
+  },
+  {
     name: "Well Visit",
     exam: "Family Nurse Practitioner (FNP-BC)",
     blurb: "54 lessons, endless practice questions, heart and lung sounds, clinic visits and a full-length practice exam.",
