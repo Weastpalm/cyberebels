@@ -3,6 +3,57 @@
 
 export const POSTS = [
   {
+    slug: "papercut-ng-mf-zero-day-cve-2026-160619",
+    title: "PaperCut NG/MF Zero-Days (CVE-2026-160619 and More): Holiday Attacks Chain Print Server Bugs Into Remote Takeover",
+    description:
+      "Attackers chained up to four PaperCut NG/MF flaws to run code on internet-facing print servers before a fix existed. Two of the seven bugs are rated 9.2. Which versions fix it, what to do if you're on 24.x, and what to look for.",
+    date: "2026-12-30",
+    readMins: 5,
+    tags: ["vulnerabilities", "printing", "patching"],
+    body: [
+      { type: "p", text: "PaperCut NG and MF manage printing for schools, offices and hospitals: who can print, how much, and to which printer. The Application Server at the center of it is connected to the user directory and often to email and scanning, which makes it a useful foothold for an attacker." },
+      { type: "p", text: "On December 24, PaperCut warned customers that attackers were already chaining several unpatched flaws against internet-facing servers. It shipped fixes on December 29 for seven vulnerabilities. The worst two are rated 9.2: **CVE-2026-160619**, a Java deserialization bug that leads to remote code execution, and **CVE-2026-160620**, a privilege escalation. PaperCut says the attacker strung together up to four of the seven to get code running on the server." },
+
+      { type: "callout", tone: "warn", text: "This isn't the PaperCut attack wave from August. It's a new set of bugs, so a server patched in the summer is still exposed. Versions 24.x and older get no fix at all." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Every released version of PaperCut NG and PaperCut MF** before **26.0.8** and **25.0.15**, on Windows, Linux and macOS.",
+        "**Version 24.x and older.** No patch is coming. Upgrade to 26, then to 26.0.8.",
+        "**Most at risk:** Application Servers that can be reached from the internet, directly or through port forwarding or a reverse proxy.",
+        "**Not affected:** PaperCut Hive, Pocket, Mobility Print and Print Deploy.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "None of the seven bugs alone is the whole story. They range from a weak way of generating login tokens that lets someone create accounts, to settings that non-admins can change, to an external API that leaks configuration, to a scan feature that writes files where it shouldn't. Chained, they move an attacker from the outside, to an account, to admin, to running their own Java code through the deserialization flaw. PaperCut has described the attacks as multi-stage and AI-assisted." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Cut internet access first", text: "Block inbound access to the Application Server from the internet until you've updated and checked it. Look beyond the firewall: port forwards and reverse proxies count. Use a VPN for any remote admin." },
+        { title: "Update", text: "Install 26.0.8 or 25.0.15. The built-in Check for upgrades option in the admin console finds them. On 24.x or older, upgrade to 26 first, then to 26.0.8." },
+        { title: "Make sure your security tools are watching", text: "Confirm endpoint protection is running on the Application Server and that its logs are being kept somewhere off the box." },
+        { title: "Check for a break-in", text: "Go through the list below even if the server was only briefly exposed. Exploits for patched bugs tend to appear within a day or two of the fix." },
+        { title: "If you find anything, rebuild", text: "Wipe and rebuild the Application Server, restore from a backup taken before the suspicious activity, and reset the credentials it used for the directory, email and scanning." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Admin or user accounts** that nobody created.",
+        "**Configuration or permission changes** you can't trace to your team.",
+        "**Unfamiliar JAR or plugin files**, especially in the server's lib-ext folder.",
+        "**Scan actions** nobody set up, and unexplained service restarts.",
+        "**Truncated or edited logs**, such as server.log, and outbound connections from the Application Server to addresses you don't recognize.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "BleepingComputer: PaperCut patches seven flaws exploited in zero-day attacks", url: "https://www.bleepingcomputer.com/news/security/papercut-patches-seven-flaws-exploited-in-zero-day-attacks/", note: "All seven CVEs, scores, fixed versions and indicators" },
+        { label: "Field Effect: active exploitation of NG/MF zero-days", url: "https://fieldeffect.com/blog/active-exploitation-of-zero-day-vulnerabilities-in-ngmf-servers", note: "PaperCut's advance warning, unaffected products and hunting advice" },
+        { label: "PaperCut NG/MF security bulletin (29 Dec 2026)", url: "https://www.papercut.com/kb/Main/papercut-ng-mf-security-bulletin-29-dec-2026/", note: "The vendor's bulletin" },
+      ]},
+    ],
+  },
+  {
     slug: "halopsa-halo2shell-cve-2026-160777",
     title: "HaloPSA \"Halo2Shell\" Zero-Day (CVE-2026-160777): Self-Hosted Help Desks Hit Hours After a Public Exploit",
     description:
