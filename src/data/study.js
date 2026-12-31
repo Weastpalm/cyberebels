@@ -67,6 +67,16 @@ export const STUDY_APPS = [
     size: "5.4 MB",
   },
   {
+    name: "Upwind",
+    exam: "Hazmat Awareness, Operations and Technician (Army CBOLC)",
+    blurb: "Four hazmat exams, one portal for each. 54 lessons, endless practice questions, placards, tanks, meters, incidents and a practice exam for every level.",
+    site: "https://planter50.github.io/upwind-hazmat/",
+    image: "/study/upwind-hazmat.webp",
+    apk: "/study/upwind-hazmat-test.apk",
+    version: "1.0.2-test",
+    size: "5.3 MB",
+  },
+  {
     name: "Lead Two",
     exam: "NREMT Paramedic exam",
     blurb: "66 lessons, ECG strips and 12-leads, a 1,100-term glossary, cardiac arrest and pacing simulators, simulated calls and an adaptive practice exam.",
