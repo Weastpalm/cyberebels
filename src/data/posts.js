@@ -3,6 +3,56 @@
 
 export const POSTS = [
   {
+    slug: "bytedance-ui-tars-mcp-cve-2026-81735",
+    title: "ByteDance UI-TARS MCP Servers (CVE-2026-81735): A 10.0 Flaw in an AI Agent Tool Is Being Exploited, and npm Never Got the Fix",
+    description:
+      "MCP servers that ship with ByteDance's UI-TARS AI agent listen on every network interface with no password, so anyone who can reach them can run commands. Attackers are now trying it. The project is archived and the npm packages are still vulnerable.",
+    date: "2026-12-31",
+    readMins: 5,
+    tags: ["vulnerabilities", "ai", "developers"],
+    body: [
+      { type: "p", text: "UI-TARS is an open-source AI agent from ByteDance that can drive a computer for you. It comes with small helper programs called MCP servers that give the AI tools: one runs shell commands, another reads and writes files. Those tools are meant to be used only by the AI on your own machine." },
+      { type: "p", text: "**CVE-2026-81735**, rated a maximum 10.0, is about who else can use them. In HTTP mode the servers listen on every network interface instead of just your own machine, and they never ask for a password. Anyone who can reach the port can run commands as you. VulnCheck added it to its exploited list on December 26 after attackers hit its decoy servers." },
+
+      { type: "callout", tone: "warn", text: "There's no npm update to install. ByteDance fixed the code on GitHub in July but never published it to npm, and archived the project in November. Removing the servers, or locking them down yourself, is the fix." },
+
+      { type: "h2", text: "Who is affected" },
+      { type: "ul", items: [
+        "**Anyone running the UI-TARS MCP servers from npm in HTTP mode**, including @agent-infra/mcp-server-commands and @agent-infra/mcp-server-filesystem. The command and filesystem servers were downloaded more than 24,000 times between late August and late December.",
+        "**Developers who added them to an AI setup and forgot.** If it's running on a laptop on hotel or office Wi-Fi, others on that network may be able to reach it.",
+        "**Servers and cloud boxes** running them, where the port may be open to the internet.",
+      ]},
+
+      { type: "h2", text: "What went wrong" },
+      { type: "p", text: "The documentation says the servers bind to localhost, the address only your own computer can reach. In practice, HTTP mode binds to all interfaces. Add the fact that there's no authentication at all, and the command server's run_command tool becomes a remote shell for anyone who finds it. The filesystem server lets outsiders read and write files in whatever folders you gave it." },
+      { type: "p", text: "A second, related bug (GHSA-h392-jwjc-v348, rated 9.6) is still unpatched everywhere. Even a server that only listens on localhost doesn't check the Host header, so a malicious web page can use a trick called DNS rebinding to send it commands through your browser." },
+
+      { type: "h2", text: "What to do, in order" },
+      { type: "steps", items: [
+        { title: "Find out if you're running them", text: "Check your MCP and AI agent configs, package.json files and running processes for the @agent-infra MCP server packages and mcp-http-server." },
+        { title: "Remove them if you can", text: "The project is archived and won't get fixes. If you don't actively need these servers, uninstall them." },
+        { title: "If you must keep them, take them off the network", text: "Switch to stdio mode, which doesn't open a network port. If you need HTTP, start the server with --host 127.0.0.1 and block the port at your firewall." },
+        { title: "Look for signs someone got in", text: "If a server was reachable from another machine, check the list below." },
+        { title: "Rotate anything it could touch", text: "If it was exposed, rotate SSH keys, cloud credentials, API tokens and anything else readable by the user that ran the server." },
+      ]},
+
+      { type: "h2", text: "Signs of compromise" },
+      { type: "ul", items: [
+        "**Unexpected child processes** started by the MCP server, such as shells, curl, wget or PowerShell.",
+        "**Connections to the server's port** from machines that aren't yours.",
+        "**New or changed files** in the folders the filesystem server could reach.",
+        "**New SSH keys, cron jobs or startup items** for the user account that ran the server.",
+      ]},
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "The Hacker News: hackers exploit CVSS 10.0 ByteDance UI-TARS flaw", url: "https://thehackernews.com/2026/12/hackers-exploit-cvss-100-bytedance-ui.html", note: "Affected npm packages, download counts and mitigations" },
+        { label: "BleepingComputer: critical RCE flaw in ByteDance AI agent exploited", url: "https://bleepingcomputer.com/news/security/hackers-exploit-critical-rce-flaw-in-bytedance-ai-agent", note: "VulnCheck detection, fix status and the DNS rebinding bug" },
+        { label: "SC Media brief", url: "https://www.scworld.com/brief/critical-vulnerability-in-bytedance-ai-tool-ui-tars-exploited-in-the-wild", note: "Short summary of the exploitation report" },
+      ]},
+    ],
+  },
+  {
     slug: "papercut-ng-mf-zero-day-cve-2026-160619",
     title: "PaperCut NG/MF Zero-Days (CVE-2026-160619 and More): Holiday Attacks Chain Print Server Bugs Into Remote Takeover",
     description:
