@@ -30,8 +30,8 @@ export default function Study() {
       <Seo
         path="/study"
         title="Free Exam Study Guides and Android Apps"
-        description="Free study guides for the Security+, CySA+, CISSP, NY State Trooper, NREMT EMT and Paramedic, ATI RN nursing course, FNP-BC, MB(ASCP) and MLT(ASCP) exams, plus an offline medical library for Android. No sign-up or ads."
-        keywords="free Security+ study guide, SY0-801 practice questions, free CySA+ study guide, CS0-004 practice questions, free CISSP study guide, New York State Trooper exam study guide, NREMT study app, NREMT paramedic practice questions, ATI nursing study guide, ATI Pharmacology practice questions, ATI Med-Surg practice questions, FNP-BC practice exam, MB ASCP study guide, MLT ASCP study guide, offline medical encyclopedia, offline Wikipedia medicine app"
+        description="Free study guides for the Security+, CySA+, CISSP, NY State Trooper, Hazmat Awareness, Operations and Technician, NREMT EMT and Paramedic, ATI RN nursing course, FNP-BC, MB(ASCP) and MLT(ASCP) exams, plus an offline medical library for Android. No sign-up or ads."
+        keywords="free Security+ study guide, SY0-801 practice questions, free CySA+ study guide, CS0-004 practice questions, free CISSP study guide, New York State Trooper exam study guide, hazmat technician study guide, hazmat awareness and operations practice test, CBRN BOLC hazmat, NREMT study app, NREMT paramedic practice questions, ATI nursing study guide, ATI Pharmacology practice questions, ATI Med-Surg practice questions, FNP-BC practice exam, MB ASCP study guide, MLT ASCP study guide, offline medical encyclopedia, offline Wikipedia medicine app"
       />
       <PageHeader
         eyebrow="// study"
@@ -84,7 +84,7 @@ export default function Study() {
         </section>
 
         <p className="mt-8 max-w-3xl text-xs leading-relaxed text-faint">
-          Study aids only. They are not affiliated with or endorsed by CompTIA, ISC2, the New York State Police, the National Registry of EMTs, ATI, NCSBN, ANCC or ASCP, and contain no real exam questions. The medical guides are not medical advice. Aid Bag uses Wikipedia text under CC BY-SA 4.0 and is not affiliated with or endorsed by Wikipedia, the Wikimedia Foundation or Kiwix.
+          Study aids only. They are not affiliated with or endorsed by CompTIA, ISC2, the New York State Police, the U.S. Army, the Department of Defense, the CBRN School, NFPA, IFSAC, the Pro Board, the National Registry of EMTs, ATI, NCSBN, ANCC or ASCP, and contain no real exam questions. The medical guides are not medical advice. Aid Bag uses Wikipedia text under CC BY-SA 4.0 and is not affiliated with or endorsed by Wikipedia, the Wikimedia Foundation or Kiwix.
         </p>
       </div>
     </div>
