@@ -3,6 +3,86 @@
 
 export const POSTS = [
   {
+    slug: "irs-tax-scams-2027",
+    title: "Tax Scams in 2027: How to Tell a Fake IRS Call, Text or Email From the Real Thing",
+    description:
+      "Scammers impersonate the IRS with refund texts, cloned voices and threatening robocalls. How the IRS really contacts you, the scams to expect this filing season, and how to stop someone filing a return in your name.",
+    date: "2027-01-02",
+    readMins: 6,
+    tags: ["scams", "taxes", "identity-theft"],
+    body: [
+      { type: "p", text: "A text says your tax refund is ready and you just need to confirm your details. A voicemail says you owe back taxes and a warrant is on the way. Both are built to make you act before you think, and both tend to arrive around the time you're expecting to hear about your taxes anyway." },
+      { type: "p", text: "The IRS hadn't announced an opening date for the 2027 filing season when we published this, but the deadline for most people is **April 15, 2027**. The scams don't wait for either. On November 30 the IRS warned that impersonators are using email, texts, social media, phone calls and letters, sometimes with personalized messages or **voice cloning**." },
+
+      { type: "callout", tone: "warn", text: "The short version: the IRS normally contacts you first by mail. It texts or emails only if you opted in, and it never sends direct messages on social media. If a message about your taxes surprises you, don't use any link or number in it. Go to IRS.gov yourself." },
+
+      { type: "h2", text: "How the IRS really contacts you" },
+      { type: "ul", items: [
+        "**Mail:** normally the first contact. Letters can be faked too, so look up the notice on IRS.gov before you pay or call.",
+        "**Phone:** the IRS, or a private collection agency working for it, may call about an account. Genuine recorded messages point you to IRS.gov and don't give account details.",
+        "**Text and email:** only if you signed up, for things like news bulletins or appointment reminders. Not to demand payment.",
+        "**In person:** possible, but usually after a letter. Revenue officers and agents carry two forms of ID, and you can ask to see both.",
+        "**Social media:** never. Any direct message from \"the IRS\" is fake.",
+      ]},
+
+      { type: "h2", text: "The scams to expect" },
+      { type: "ul", items: [
+        "**Refund and unpaid-tax messages.** A text, email or QR code leads to a copy of the IRS site that collects your Social Security number, bank details or login.",
+        "**AI phone calls.** Robocalls, imitated voices and faked caller ID. The IRS put these on its 2026 \"Dirty Dozen\" list of tax scams. It says it doesn't leave urgent, threatening recorded messages, demand immediate payment or threaten arrest.",
+        "**\"Let me help you set up your IRS account.\"** The \"helper\" uses your details to get into your account. Create it yourself at IRS.gov.",
+        "**Ghost preparers.** Someone does your return for a fee but won't sign it or give their preparer number (PTIN). You're left responsible for whatever they filed.",
+        "**Social media tax hacks.** Viral posts push credits most people can't claim, such as the so-called Self-Employment Tax Credit. Claiming one wrongly can mean a delayed refund, an audit or a penalty.",
+      ]},
+
+      { type: "h2", text: "The red flags" },
+      { type: "ul", items: [
+        "Pressure to act right now, or threats of arrest.",
+        "A refund or tax benefit you weren't expecting.",
+        "A demand for one unusual payment method, such as gift cards, crypto or a wire transfer.",
+        "A link that isn't on irs.gov. Look at the end of the domain: `irs.gov.refund-status.com` belongs to refund-status.com, not the IRS.",
+        "A caller who discourages you from hanging up and checking.",
+        "Anyone asking for your IP PIN. The IRS says it will never ask for it by phone, email or text.",
+      ]},
+
+      { type: "h2", text: "How to protect yourself before you file" },
+      { type: "steps", items: [
+        { title: "Get an IRS Identity Protection PIN", text: "This six-digit number helps stop anyone else filing a return with your Social Security number. It's open to anyone with an SSN or ITIN who can verify their identity. The online tool is down for yearly maintenance until mid-January 2027, so set a reminder. Share the PIN only with your tax preparer, when you're ready to file." },
+        { title: "Set up your IRS account yourself", text: "Type IRS.gov into your browser. Once you have an account, you can check for yourself whether a message about a balance or notice is true." },
+        { title: "File early if you can", text: "A scammer can only file in your name if they get there before you do. Wait until you have all your forms, then don't sit on it." },
+        { title: "Check your preparer", text: "They should sign the return and include their PTIN. Never sign a blank or incomplete return." },
+        { title: "Lock down your email and tax software", text: "Use a unique password and turn on multi-factor login for both. Your email can be used to reset almost everything else." },
+      ]},
+
+      { type: "h2", text: "If you get a suspicious message" },
+      { type: "ul", items: [
+        "**Email:** don't reply or click. Forward it to phishing@irs.gov, then delete it.",
+        "**Text:** forward it to 7726 (SPAM). You can also send the sender's number and the message to phishing@irs.gov with \"Text\" as the subject.",
+        "**Call:** write down the number and hang up. Report it to the Treasury Inspector General for Tax Administration at 800-366-4484.",
+      ]},
+
+      { type: "h2", text: "If you already clicked, paid or shared your details" },
+      { type: "steps", items: [
+        { title: "Call your bank or card company", text: "Use the number on the back of your card. Ask them to stop or reverse the payment and watch the account." },
+        { title: "Change any password you typed in", text: "Change it anywhere else you used it too, starting with your email." },
+        { title: "Freeze your credit", text: "It's free at Equifax, Experian and TransUnion, and it helps stop new accounts being opened in your name." },
+        { title: "Start a recovery plan", text: "IdentityTheft.gov gives you a step-by-step plan based on what was exposed." },
+        { title: "If someone already filed as you", text: "A common sign is your e-filed return being rejected as a duplicate. File IRS Form 14039, the Identity Theft Affidavit, and request an IP PIN. If the IRS sent you Letter 5071C, 4883C or 5747C, skip the form and follow the letter." },
+      ]},
+
+      { type: "callout", tone: "good", text: "Caller ID and a familiar voice prove nothing anymore. Hanging up and contacting the agency yourself works against every version of this scam. We cover the family version in our post on AI voice clone scams." },
+
+      { type: "h2", text: "Sources and further reading" },
+      { type: "links", items: [
+        { label: "IRS: How to know it's the IRS", url: "https://www.irs.gov/help/how-to-know-its-the-irs", note: "How it contacts people, and how to check" },
+        { label: "IRS: Pause. Verify. Report.", url: "https://content.govdelivery.com/accounts/USIRS/bulletins/4348532", note: "The November 30, 2026 warning" },
+        { label: "IRS: Dirty Dozen tax scams for 2026", url: "https://www.irs.gov/newsroom/dirty-dozen-tax-scams-for-2026-irs-reminds-taxpayers-to-watch-out-for-dangerous-threats", note: "The most recent yearly list, from March 2026" },
+        { label: "IRS: Get an IP PIN", url: "https://www.irs.gov/ippin", note: "Online, by mail or in person" },
+        { label: "IRS: Report fake IRS messages", url: "https://www.irs.gov/phishing", note: "Where to send emails, texts and call details" },
+        { label: "IRS: When to file an identity theft affidavit", url: "https://www.irs.gov/newsroom/when-to-file-an-identity-theft-affidavit", note: "Form 14039 explained" },
+      ]},
+    ],
+  },
+  {
     slug: "bytedance-ui-tars-mcp-cve-2026-81735",
     title: "ByteDance UI-TARS MCP Servers (CVE-2026-81735): A 10.0 Flaw in an AI Agent Tool Is Being Exploited, and npm Never Got the Fix",
     description:
@@ -109,9 +189,12 @@ export const POSTS = [
     description:
       "A 9.8-rated HaloPSA flaw lets attackers go from no account to SYSTEM on the server. A working exploit went public on Dec 27 and attacks on unpatched self-hosted servers followed. Which versions fix it and what to check.",
     date: "2026-12-29",
+    updated: "2027-01-02",
     readMins: 5,
     tags: ["vulnerabilities", "msp", "patching"],
     body: [
+      { type: "callout", tone: "warn", text: "**Update, January 2, 2027:** CISA confirmed this flaw is being exploited and added it to its Known Exploited Vulnerabilities list on December 31. Federal agencies have until **January 3** to patch. Everyone else running HaloPSA themselves should treat that as their deadline too. The fixed versions haven't changed: 2.250.115 (stable) and 2.264.9 (beta)." },
+
       { type: "p", text: "HaloPSA is ticketing and business software used by IT service providers (MSPs) and internal IT teams. It tends to hold the keys to everything: client contacts, passwords and API tokens for other tools, and integrations with remote management systems. A HaloPSA server that falls can hand an attacker a path into every customer it serves." },
       { type: "p", text: "On December 27 a researcher published a working exploit chain called **Halo2Shell**. It needs no account and ends with commands running as SYSTEM on the server. Halo confirmed the zero-day within about an hour, took its hosted platform offline as a precaution, and patched it. Halo has since said attackers are exploiting unpatched self-hosted servers. The flaw is tracked as **CVE-2026-160777** and rated 9.8." },
 
@@ -145,8 +228,18 @@ export const POSTS = [
         "**Unexpected .ps1 or .exe files** in the attachments folders, and outbound connections to odd ports such as 4444.",
       ]},
 
+      { type: "h2", text: "What's new since we first posted" },
+      { type: "ul", items: [
+        "**Look back further than December 27.** Security firm Lupovis says someone was probing one Halo customer's ticket creation feature on December 2 to 4, weeks before the exploit went public. Halo is treating that as a separate case and says it found no evidence of a working token, admin access or access to customer data. Checking your logs from December 1 costs little.",
+        "**Scanning is widespread and automated.** Halo reports attackers sweeping the internet for HaloPSA servers with AI-driven attack tools, so an unpatched server is likely to be found.",
+        "**Cryptomining seen.** Lupovis also linked the flaw to attacks that install Monero miners. A server that suddenly runs hot is worth a look.",
+        "**Halo's extra advice:** require single sign-on or multi-factor login for agents, and remove API applications you don't use.",
+      ]},
+
       { type: "h2", text: "Sources and further reading" },
       { type: "links", items: [
+        { label: "The Hacker News: CISA orders agencies to patch HaloPSA", url: "https://thehackernews.com/2027/01/cisa-orders-federal-agencies-to-patch.html", note: "January 3 deadline, early probing and Halo's latest statements" },
+        { label: "Security Affairs: HaloPSA added to CISA's exploited list", url: "https://securityaffairs.com/207013/security/u-s-cisa-adds-halo-service-solutions-halopsa-flaw-to-its-known-exploited-vulnerabilities-catalog.html", note: "Exploitation details, including cryptomining" },
         { label: "Huntress: Halo2Shell", url: "https://www.huntress.com/blog/halo2shell-halopsa", note: "Timeline, how the chain works, indicators and mitigations" },
         { label: "GazeWire: HaloPSA tells self-hosted customers to go offline", url: "https://gazewire.com/technology-innovation/cybersecurity/halopsa-warns-self-hosted-customers-to-shut-down-servers-as-zero-day-is-exploited", note: "Halo's response and exploitation attempts" },
         { label: "Junglewise on CVE-2026-160777", url: "https://junglewise.com/threats/cve-2026-160777-halopsa-prior-to-2-250-115-and-beta-builds-prior-to-2-264-9", note: "Score, fixed versions and dates" },
