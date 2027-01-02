@@ -16,6 +16,54 @@
 // ============================================================
 export const ISSUES = [
   {
+    week: "2027-01-02",
+    headline: "New year, tax season: fake IRS refunds, AI phone calls and arrest threats",
+    alerts: [
+      {
+        name: "Fake IRS refund and tax bill messages",
+        channel: "Text / Email",
+        how: "A message says you have a refund waiting or an unpaid tax bill, with a link or QR code to \"confirm\" your details. It leads to a copy of the IRS site that steals your Social Security number, bank details or login.",
+        flags: ["A refund or bill you weren't expecting", "A link or QR code that doesn't go to irs.gov", "Pressure to respond right away"],
+        action: "Don't tap the link. The IRS texts or emails only if you opted in. Check your account by typing IRS.gov yourself, and forward fakes to phishing@irs.gov.",
+        to: "/osint/redirects",
+        source: { label: "IRS \"Pause. Verify. Report.\" warning (Nov 30, 2026)", url: "https://content.govdelivery.com/accounts/USIRS/bulletins/4348532" },
+      },
+      {
+        name: "AI-voiced IRS calls",
+        channel: "Phone",
+        how: "Robocalls and AI-imitated voices claim to be the IRS, often with a faked caller ID, and demand money for back taxes. The IRS put these calls on its 2026 Dirty Dozen list, and its latest warning again mentions voice cloning.",
+        flags: ["Threats of arrest or legal action", "A demand to pay immediately", "An urgent recorded message about your account"],
+        action: "Hang up. The IRS normally writes to you by mail first. Report the call to the Treasury's tax inspector general at 800-366-4484.",
+        source: { label: "IRS Dirty Dozen (March 5, 2026)", url: "https://www.irs.gov/newsroom/dirty-dozen-tax-scams-for-2026-irs-reminds-taxpayers-to-watch-out-for-dangerous-threats" },
+      },
+      {
+        name: "\"There's a warrant for your arrest\" calls",
+        channel: "Phone",
+        how: "A caller posing as a sheriff's deputy says you have an active warrant and must pay to avoid arrest. In a recent Michigan case the demand was $15,000 in cash, and the target was told to stay on the line while getting it. Callers use real deputies' names and fake the agency's number.",
+        flags: ["Payment demanded to clear a warrant", "You're told not to hang up", "Caller ID shows a real police number, which proves nothing"],
+        action: "Hang up and call the agency on its publicly listed number. Police never call to demand payment to avoid an arrest.",
+        source: { label: "WILX, Jackson County, Michigan (Dec 31, 2026)", url: "https://wilx.com/2026/12/31/police-warn-phone-scam-impersonating-jackson-county-deputies" },
+      },
+      {
+        name: "Copycat charity crowdfunding pages",
+        channel: "Web / Social",
+        how: "Scammers copy a real charity's page on a crowdfunding site, or pose as someone raising money for it. The donations go to the scammer.",
+        flags: ["You can't tell who is running the campaign", "An emotional post pushing you to give fast", "Donations only by cash, gift card, wire or crypto"],
+        action: "Look up the charity yourself and give on its own website. A friend sharing the page doesn't mean they checked it.",
+        source: { label: "FTC consumer alert (updated Dec 28, 2026)", url: "https://consumer.ftc.gov/consumer-alerts/2026/12/scammers-impersonate-real-charities-crowdfunding-sites" },
+      },
+      {
+        name: "Look-alike passport websites",
+        channel: "Web",
+        how: "Search for passport renewal and you may land on a site dressed up like the State Department's. It can charge extra fees and collect your personal information without getting you a passport.",
+        flags: ["A sponsored result at the top of your search", "A fee for forms or appointments, which are free", "Online renewal anywhere other than opr.travel.state.gov"],
+        action: "Type Travel.State.gov into your browser instead of searching. If you already gave a fake site your details, go to IdentityTheft.gov/DataBreach.",
+        to: "/osint/domain",
+        source: { label: "FTC consumer alert (Dec 22, 2026)", url: "https://consumer.ftc.gov/consumer-alerts/2026/12/take-pass-scammy-passport-websites" },
+      },
+    ],
+  },
+  {
     week: "2026-12-07",
     headline: "Holiday season special: fake deliveries, fake charities and fake FTC agents",
     alerts: [
